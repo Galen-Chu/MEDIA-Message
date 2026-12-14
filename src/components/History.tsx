@@ -11,8 +11,10 @@ import {
   HISTORY_FILTER_KIND_LABEL,
   HISTORY_FILTER_MODE_LABEL,
   HISTORY_FILTER_NOW,
+  HISTORY_FILTER_PLATFORM_LABEL,
   HISTORY_FILTER_SCHEDULE,
   HISTORY_FILTER_VIDEO,
+  PLATFORM_SHORT_LABEL,
   TAB_LABELS,
 } from '../constants';
 import type { PublishRecord } from '../services/history';
@@ -20,6 +22,7 @@ import {
   filterRecords,
   type HistoryKindFilter,
   type HistoryModeFilter,
+  type HistoryPlatformFilter,
 } from '../utils/historyFilters';
 
 interface HistoryPageProps {
@@ -49,9 +52,10 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
 }
 
 export default function HistoryPage({ records, onClear }: HistoryPageProps) {
+  const [platform, setPlatform] = useState<HistoryPlatformFilter>('all');
   const [mode, setMode] = useState<HistoryModeFilter>('all');
   const [kind, setKind] = useState<HistoryKindFilter>('all');
-  const filtered = filterRecords(records, mode, kind);
+  const filtered = filterRecords(records, mode, kind, platform);
 
   return (
     <div style={{ maxWidth: 1080, display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -62,6 +66,16 @@ export default function HistoryPage({ records, onClear }: HistoryPageProps) {
       </header>
 
       <section className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div
+          role="group"
+          aria-label={HISTORY_FILTER_PLATFORM_LABEL}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+        >
+          <span className="t-sub" style={{ fontWeight: 'var(--weight-bold)' }}>{HISTORY_FILTER_PLATFORM_LABEL}</span>
+          <Chip label={HISTORY_FILTER_ALL} active={platform === 'all'} onClick={() => setPlatform('all')} />
+          <Chip label={PLATFORM_SHORT_LABEL.facebook} active={platform === 'facebook'} onClick={() => setPlatform('facebook')} />
+          <Chip label={PLATFORM_SHORT_LABEL.youtube} active={platform === 'youtube'} onClick={() => setPlatform('youtube')} />
+        </div>
         <div
           role="group"
           aria-label={HISTORY_FILTER_MODE_LABEL}

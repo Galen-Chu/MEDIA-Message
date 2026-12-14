@@ -45,6 +45,15 @@ test('#media 深連結直達編發器(示範與啟用模式建置皆須通過)',
   await expect(demoNote.or(connectButton)).toBeVisible();
   // 無附件+未連線:發佈鈕兩種模式下皆停用
   await expect(page.getByRole('button', { name: '立即發佈' })).toBeDisabled();
+
+  // M2 YouTube 平台頁籤切換(示範與啟用模式建置皆須通過)
+  const platformGroup = page.getByRole('group', { name: '發佈平台' });
+  await platformGroup.getByRole('button', { name: 'YouTube' }).click();
+  await expect(page.getByRole('heading', { name: '發佈——YouTube' })).toBeVisible();
+  const ytDemo = page.getByText('尚未設定 YouTube 連線參數', { exact: false });
+  const ytConnect = page.getByRole('button', { name: '連接 YouTube' });
+  await expect(ytDemo.or(ytConnect)).toBeVisible();
+  await expect(page.getByRole('button', { name: '立即上傳至 YouTube' })).toBeDisabled();
 });
 
 // M-PLAN D8 一期(AI 看圖生說明,BYOK):無金鑰路徑不觸碰 Google 網路——

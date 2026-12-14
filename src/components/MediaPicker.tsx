@@ -1,16 +1,30 @@
 /** 媒體附件卡:編輯器的第一公民——選檔、預覽、類型/大小標示(檔案僅記憶體,預覽用 URL.createObjectURL)。 */
+import { useState } from 'react';
 import {
   AUDIO_KIND_HINT,
   CAPTION_HEADING,
   CAPTION_HINT,
   CAPTION_PLACEHOLDER,
+  MEDIA_COMPRESS_BTN,
+  MEDIA_COMPRESS_DONE,
+  MEDIA_COMPRESS_FAILED,
+  MEDIA_COMPRESS_STILL_LARGE,
+  MEDIA_COMPRESSING,
   MEDIA_HEADING,
   MEDIA_KIND_LABEL,
+  MEDIA_OVERSIZED_GIF_HINT,
+  MEDIA_OVERSIZED_HINT,
   MEDIA_PICK,
   MEDIA_REMOVE,
   MEDIA_RULES,
 } from '../constants';
 import { formatBytes } from '../utils/format';
+import {
+  compressPhotoToLimit,
+  isGifFile,
+  isOversizedPhoto,
+  needsPhotoCompression,
+} from '../utils/imageCompress';
 import { detectMediaKind } from '../utils/mediaKind';
 import type { MediaKind } from '../types';
 import AiCaption from './AiCaption';
@@ -24,7 +38,7 @@ interface MediaPickerProps {
   onRemove: () => void;
   caption: string;
   onCaptionChange: (value: string) => void;
-  /** toast 通知(AI 生成說明的提示走這裡;M-PLAN D8 一期)。 */
+  /** toast 通知(AI 生成說明與大圖壓縮提示走這裡)。 */
   onNotice: (text: string) => void;
 }
 
@@ -37,7 +51,37 @@ export default function MediaPicker({
   onCaptionChange,
   onNotice,
 }: MediaPickerProps) {
+  const [compressing, setCompressing] = useState(false);
   const kind: MediaKind | null = file ? detectMediaKind(file.type, file.name) : null;
+  const oversized = file ? isOversizedPhoto(file) : false;
+  const canCompress = file ? needsPhotoCompression(file) : false;
+  const oversizedGif = file ? oversized && isGifFile(file) : false;
+
+  const handleCompress = async () => {
+    if (!file || compressing) return;
+    setCompressing(true);
+    try {
+      const res = await compressPhotoToLimit(file);
+      if (res.ok) {
+        onPick(res.file);
+        onNotice(
+          MEDIA_COMPRESS_DONE(
+            formatBytes(res.originalBytes),
+            formatBytes(res.compressedBytes),
+            `${res.width}×${res.height}`,
+          ),
+        );
+      } else if (res.reason === 'still_too_large') {
+        onNotice(MEDIA_COMPRESS_STILL_LARGE);
+      } else if (res.reason === 'gif_unsupported') {
+        onNotice(MEDIA_OVERSIZED_GIF_HINT);
+      } else {
+        onNotice(MEDIA_COMPRESS_FAILED);
+      }
+    } finally {
+      setCompressing(false);
+    }
+  };
 
   return (
     <>
@@ -71,12 +115,30 @@ export default function MediaPicker({
                   {file.name}
                 </span>
               </div>
-              <span className="t-sub t-num" style={{ color: 'var(--text-sub)' }}>{formatBytes(file.size)}</span>
+              <span className="t-sub t-num" style={{ color: oversized ? 'var(--error)' : 'var(--text-sub)' }}>
+                {formatBytes(file.size)}
+              </span>
+              {canCompress && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+                  <span className="t-sub" style={{ color: 'var(--error)' }}>{MEDIA_OVERSIZED_HINT}</span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleCompress}
+                    disabled={compressing}
+                  >
+                    {compressing ? MEDIA_COMPRESSING : MEDIA_COMPRESS_BTN}
+                  </button>
+                </div>
+              )}
+              {oversizedGif && (
+                <span className="t-sub" style={{ color: 'var(--error)' }}>{MEDIA_OVERSIZED_GIF_HINT}</span>
+              )}
               {kind === 'audio' && (
                 <span className="t-sub" style={{ color: 'var(--accent)' }}>{AUDIO_KIND_HINT}</span>
               )}
               <div>
-                <button type="button" className="btn btn-outline" onClick={onRemove}>
+                <button type="button" className="btn btn-outline" onClick={onRemove} disabled={compressing}>
                   {MEDIA_REMOVE}
                 </button>
               </div>

@@ -15,10 +15,13 @@ import {
   DASH_STATS_HEADING,
   DASH_UPCOMING_EMPTY,
   DASH_UPCOMING_HEADING,
+  DASH_YT_CONNECTED,
+  DASH_YT_NOT_CONNECTED,
   FB_STATUS_LABEL,
   TAB_LABELS,
 } from '../constants';
 import type { FacebookStatus } from '../hooks/useFacebook';
+import type { YoutubeStatus } from '../hooks/useYoutube';
 import type { PublishRecord } from '../services/history';
 import { computeDashboardStats, upcomingSchedules } from '../utils/dashboard';
 import { formatDateTime } from '../utils/format';
@@ -26,11 +29,12 @@ import { formatDateTime } from '../utils/format';
 interface DashboardProps {
   records: PublishRecord[];
   fbStatus: FacebookStatus;
+  ytStatus?: YoutubeStatus;
   pageName: string | null;
   onStart: () => void;
 }
 
-export default function Dashboard({ records, fbStatus, pageName, onStart }: DashboardProps) {
+export default function Dashboard({ records, fbStatus, ytStatus = 'disabled', pageName, onStart }: DashboardProps) {
   const nowMs = Date.now();
   const stats = computeDashboardStats(records, nowMs);
   const upcoming = upcomingSchedules(records, nowMs);
@@ -55,8 +59,8 @@ export default function Dashboard({ records, fbStatus, pageName, onStart }: Dash
         style={{ padding: 20, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}
         aria-labelledby="dash-connect-heading"
       >
-        <div style={{ flex: 1, minWidth: 220 }}>
-          <h2 id="dash-connect-heading" className="t-sub" style={{ margin: '0 0 6px', fontWeight: 'var(--weight-bold)' }}>
+        <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <h2 id="dash-connect-heading" className="t-sub" style={{ margin: 0, fontWeight: 'var(--weight-bold)' }}>
             {DASH_CONNECT_HEADING}
           </h2>
           {fbStatus === 'connected' ? (
@@ -68,6 +72,15 @@ export default function Dashboard({ records, fbStatus, pageName, onStart }: Dash
             <span className="t-body" style={{ color: 'var(--text-sub)' }}>{FB_STATUS_LABEL.disabled}</span>
           ) : (
             <span className="t-body" style={{ color: 'var(--text-sub)' }}>{DASH_FB_NOT_CONNECTED}</span>
+          )}
+          {ytStatus !== 'disabled' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {ytStatus === 'connected' ? (
+                <span className="pill pill-brand">{DASH_YT_CONNECTED}</span>
+              ) : (
+                <span className="t-sub" style={{ color: 'var(--text-sub)' }}>{DASH_YT_NOT_CONNECTED}</span>
+              )}
+            </div>
           )}
         </div>
         <button type="button" className="btn btn-accent" onClick={onStart}>

@@ -57,4 +57,5 @@ export const FEED_PLATFORM_LABELS: Record<string, string> = {
 /** 本庫內部平台名 → 共用代碼。 */
 export const FEED_PLATFORM_CODE: Record<string, string> = {
   facebook: 'fb',
+  youtube: 'yt',
 };

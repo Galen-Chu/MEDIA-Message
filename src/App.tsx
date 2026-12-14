@@ -1,7 +1,7 @@
 /**
  * 版面殼層(U1:側欄四頁籤,docs/IA-PLAN.md IA-D1/D2,結構複製文管庫):
  * 🏠媒管 Dashboard / 🎬編發器 Media / 📅發佈史 History / 🗂️媒庫 Library。
- * 編輯器狀態(file/previewUrl/caption/mode/scheduleValue)刻意留在 App 層——
+ * 編輯器狀態(file/previewUrl/caption/platform/mode/scheduleValue/ytTitle/ytPrivacy)刻意留在 App 層——
  * 切頁籤不遺失選好的檔案與說明、上傳中切頁不中斷(IA-PLAN §3.3);狀態量小,不加全域 store。
  * activeTab 由 hash 初始化並聆聽 hashchange(#media 等深連結,IA-PLAN §3.2;
  * #handoff=文管庫「送至媒管庫」後開站的入口,落媒庫收件匣)。
@@ -25,15 +25,25 @@ import {
   NOTICE_HISTORY_NOT_SAVED,
   NOTICE_PUBLISHED,
   NOTICE_SCHEDULED,
+  NOTICE_YT_SCHEDULED,
+  NOTICE_YT_UPLOADED,
   TAB_LABELS,
+  YT_ERROR_COPY,
 } from './constants';
 import { useFacebook } from './hooks/useFacebook';
+import { useYoutube } from './hooks/useYoutube';
 import { HANDOFF_KEY } from './services/family/config';
 import { publishOwnFeed } from './services/family/feed';
 import { loadInbox, type HandoffItem } from './services/family/handoff';
 import { addRecord, clearHistory, loadHistory } from './services/history';
 import type { PublishRecord } from './services/history';
-import type { TabKey } from './types';
+import { YoutubeError } from './services/youtube/errors';
+import {
+  defaultYoutubeTitle,
+  resolveYoutubePlan,
+  type PrivacyStatus,
+} from './services/youtube/video';
+import type { PublishMode, PublishPlatform, TabKey } from './types';
 import { detectMediaKind } from './utils/mediaKind';
 import { formatDateTime } from './utils/format';
 
@@ -51,13 +61,18 @@ function tabFromHash(): TabKey {
 
 export default function App() {
   const fb = useFacebook();
+  const yt = useYoutube();
 
   const [tab, setTab] = useState<TabKey>(() => tabFromHash());
+  const [platform, setPlatform] = useState<PublishPlatform>('facebook');
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
-  const [mode, setMode] = useState<'now' | 'schedule'>('now');
+  const [mode, setMode] = useState<PublishMode>('now');
   const [scheduleValue, setScheduleValue] = useState('');
+  const [ytTitle, setYtTitle] = useState('');
+  const [ytPrivacy, setYtPrivacy] = useState<PrivacyStatus>('private');
+  const [ytPlanError, setYtPlanError] = useState<string | null>(null);
   const [records, setRecords] = useState<PublishRecord[]>(() => loadHistory());
   const [inbox, setInbox] = useState<HandoffItem[]>(() => loadInbox());
   const [notice, setNotice] = useState<string | null>(null);
@@ -115,6 +130,7 @@ export default function App() {
 
   const pickFile = (picked: File) => {
     setNotice(null);
+    setYtPlanError(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(picked);
     const kind = detectMediaKind(picked.type, picked.name);
@@ -125,12 +141,15 @@ export default function App() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(null);
     setPreviewUrl(null);
+    setYtPlanError(null);
   };
+
+  const mediaKind = file ? detectMediaKind(file.type, file.name) : null;
 
   const scheduleAtMs =
     mode === 'schedule' && scheduleValue ? new Date(scheduleValue).getTime() : null;
 
-  const handlePublish = async () => {
+  const handleFbPublish = async () => {
     if (!file) return;
     let outcome: Awaited<ReturnType<typeof fb.publish>>;
     try {
@@ -164,6 +183,64 @@ export default function App() {
     setScheduleValue('');
   };
 
+  const handleYtUpload = async () => {
+    if (!file) return;
+    setYtPlanError(null);
+    let plan: ReturnType<typeof resolveYoutubePlan>;
+    try {
+      plan = resolveYoutubePlan(mode, ytPrivacy, scheduleValue);
+    } catch (err) {
+      if (err instanceof YoutubeError) {
+        setYtPlanError(YT_ERROR_COPY[err.code]);
+      } else {
+        setYtPlanError(YT_ERROR_COPY.invalid_request);
+      }
+      return;
+    }
+
+    const title = ytTitle.trim() || defaultYoutubeTitle(file.name, caption);
+    let videoId: string;
+    try {
+      videoId = await yt.upload({
+        file,
+        title,
+        description: caption,
+        privacyStatus: plan.privacyStatus,
+        publishAt: plan.mode === 'schedule' ? plan.publishAt : undefined,
+      });
+    } catch {
+      // 錯誤已由 hook 寫入 yt.error,面板顯示對應文案
+      return;
+    }
+
+    // 上傳成功後的記帳——同 FB,絕不放在 try 內避免遮蔽成功結果
+    const scheduledFor = plan.mode === 'schedule' ? plan.scheduledAtMs : null;
+    const record: PublishRecord = {
+      id: crypto.randomUUID(),
+      platform: 'youtube',
+      mode: plan.mode,
+      mediaName: file.name,
+      mediaKind: 'video',
+      mediaSize: file.size,
+      caption: caption.trim() || title,
+      createdAt: Date.now(),
+      scheduledFor,
+      postId: videoId,
+    };
+    const { records: nextRecords, saveFailed } = addRecord(record);
+    setRecords(nextRecords);
+    const doneText =
+      plan.mode === 'schedule'
+        ? NOTICE_YT_SCHEDULED(formatDateTime(scheduledFor), videoId)
+        : NOTICE_YT_UPLOADED(videoId);
+    showNotice(saveFailed ? `${doneText}${NOTICE_HISTORY_NOT_SAVED}` : doneText);
+    removeFile();
+    setCaption('');
+    setYtTitle('');
+    setMode('now');
+    setScheduleValue('');
+  };
+
   // 媒庫套用素材/收件匣文案:附加到現有說明之後(不覆蓋已寫內容),並帶往編發器
   const applyToCaption = (text: string, noticeText: string = LIB_TEMPLATE_APPLIED_NOTICE) => {
     setCaption((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text));
@@ -171,11 +248,13 @@ export default function App() {
     showNotice(noticeText);
   };
 
-  const errorText = fb.error
+  const fbErrorText = fb.error
     ? fb.error.code === 'api'
       ? `${FB_ERROR_COPY.api}:${fb.error.message}`
       : FB_ERROR_COPY[fb.error.code]
     : null;
+
+  const ytErrorText = ytPlanError ?? (yt.error ? YT_ERROR_COPY[yt.error.code] : null);
 
   const selectedPage = fb.pages.find((p) => p.pageId === fb.selectedPageId) ?? null;
 
@@ -187,6 +266,7 @@ export default function App() {
           <Dashboard
             records={records}
             fbStatus={fb.status}
+            ytStatus={yt.status}
             pageName={selectedPage?.pageName ?? null}
             onStart={() => gotoTab('media')}
           />
@@ -214,22 +294,45 @@ export default function App() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, minWidth: 300 }}>
                 <PublishPanel
-                  status={fb.status}
-                  errorText={errorText}
+                  platform={platform}
+                  onPlatformChange={(next) => {
+                    setPlatform(next);
+                    setYtPlanError(null);
+                  }}
+                  fbStatus={fb.status}
+                  fbErrorText={fbErrorText}
                   pages={fb.pages}
                   selectedPageId={fb.selectedPageId}
                   onSelectPage={fb.selectPage}
-                  connecting={fb.connecting}
-                  publishing={fb.publishing}
-                  progress={fb.progress}
-                  hasMedia={!!file}
+                  fbConnecting={fb.connecting}
+                  fbPublishing={fb.publishing}
+                  fbProgress={fb.progress}
+                  onFbConnect={fb.connect}
+                  onFbDisconnect={fb.disconnect}
+                  onFbPublish={handleFbPublish}
+                  ytStatus={yt.status}
+                  ytErrorText={ytErrorText}
+                  ytConnecting={yt.connecting}
+                  ytUploading={yt.uploading}
+                  ytProgress={yt.progress}
+                  ytTitle={ytTitle}
+                  onYtTitleChange={setYtTitle}
+                  ytPrivacy={ytPrivacy}
+                  onYtPrivacyChange={setYtPrivacy}
+                  onYtConnect={yt.connect}
+                  onYtDisconnect={yt.disconnect}
+                  onYtUpload={handleYtUpload}
+                  mediaKind={mediaKind}
                   mode={mode}
-                  onModeChange={setMode}
+                  onModeChange={(next) => {
+                    setMode(next);
+                    setYtPlanError(null);
+                  }}
                   scheduleValue={scheduleValue}
-                  onScheduleValueChange={setScheduleValue}
-                  onConnect={fb.connect}
-                  onDisconnect={fb.disconnect}
-                  onPublish={handlePublish}
+                  onScheduleValueChange={(v) => {
+                    setScheduleValue(v);
+                    setYtPlanError(null);
+                  }}
                 />
               </div>
             </div>

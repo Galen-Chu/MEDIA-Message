@@ -53,6 +53,14 @@ describe('家族排程摘要:寫入端(由發佈歷史組出)', () => {
     expect(feed.items.every((i) => i.platform === 'fb')).toBe(true);
   });
 
+  it('YouTube 排程轉共用代碼 yt', () => {
+    const feed = buildScheduleFeed(
+      [record({ id: 'yt1', platform: 'youtube', mediaKind: 'video', mediaName: 'vlog.mp4', caption: '首支 Shorts' })],
+      NOW,
+    );
+    expect(feed.items).toEqual([{ platform: 'yt', when: NOW + 3_600_000, snippet: '首支 Shorts' }]);
+  });
+
   it('片段:說明優先、空說明用檔名、空白摺疊、超過 60 字截斷加…', () => {
     const long = '字'.repeat(FEED_SNIPPET_MAX + 5);
     const feed = buildScheduleFeed(

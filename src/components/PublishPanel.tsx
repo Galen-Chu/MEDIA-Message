@@ -1,166 +1,400 @@
-/** 發佈面板:FB 連線狀態機+粉專選擇+立即/排程+進度與錯誤顯示(env 未設=示範模式,不出現連線區)。 */
+/**
+ * 發佈面板(M1 Facebook 粉專 + M2 YouTube):
+ * - 頂部平台切換 chips(預設 Facebook 粉專,相容既有流程與 E2E)
+ * - 各平台皆採「未設 env = 降級建置、不失敗」原則
+ * - YouTube 僅接受影片附件;排程一律原生 publishAt(private + publishAt),零後端
+ */
 import {
   FB_STATUS_LABEL,
   PUBLISH_BUTTON_NOW,
   PUBLISH_BUTTON_SCHEDULE,
   PUBLISH_CONNECT,
-  PUBLISH_DISCONNECT,
   PUBLISH_DEMO_NOTE,
+  PUBLISH_DISCONNECT,
   PUBLISH_HEADING,
   PUBLISH_MODE_LABEL,
   PUBLISH_MODE_NOW,
   PUBLISH_MODE_SCHEDULE,
   PUBLISH_PAGE_LABEL,
+  PUBLISH_PLATFORM_LABEL,
+  PUBLISH_PLATFORM_LABELS,
   PUBLISH_SCHEDULE_LABEL,
   PUBLISH_UPLOADING,
+  PUBLISH_YT_AUDIT_NOTE,
+  PUBLISH_YT_BUTTON_NOW,
+  PUBLISH_YT_BUTTON_SCHEDULE,
+  PUBLISH_YT_CONNECT,
+  PUBLISH_YT_DEMO_NOTE,
+  PUBLISH_YT_HEADING,
+  PUBLISH_YT_MODE_NOW,
+  PUBLISH_YT_MODE_SCHEDULE,
+  PUBLISH_YT_PRIVACY_LABEL,
+  PUBLISH_YT_PRIVACY_LABELS,
+  PUBLISH_YT_SCHEDULE_LABEL,
+  PUBLISH_YT_TITLE_LABEL,
+  PUBLISH_YT_TITLE_PLACEHOLDER,
+  PUBLISH_YT_VIDEO_ONLY,
+  YT_STATUS_LABEL,
 } from '../constants';
-import type { FacebookStatus } from '../hooks/useFacebook';
-import type { FacebookPageInfo } from '../hooks/useFacebook';
+import type { FacebookPageInfo, FacebookStatus } from '../hooks/useFacebook';
+import type { YoutubeStatus } from '../hooks/useYoutube';
+import type { PrivacyStatus } from '../services/youtube/video';
+import type { MediaKind, PublishMode, PublishPlatform } from '../types';
 
 interface PublishPanelProps {
-  status: FacebookStatus;
-  errorText: string | null;
+  platform: PublishPlatform;
+  onPlatformChange: (platform: PublishPlatform) => void;
+  // ── Facebook ──
+  fbStatus: FacebookStatus;
+  fbErrorText: string | null;
   pages: FacebookPageInfo[];
   selectedPageId: string | null;
   onSelectPage: (pageId: string) => void;
-  connecting: boolean;
-  publishing: boolean;
-  progress: number | null;
-  hasMedia: boolean;
-  mode: 'now' | 'schedule';
-  onModeChange: (mode: 'now' | 'schedule') => void;
+  fbConnecting: boolean;
+  fbPublishing: boolean;
+  fbProgress: number | null;
+  onFbConnect: () => void;
+  onFbDisconnect: () => void;
+  onFbPublish: () => void;
+  // ── YouTube (M2) ──
+  ytStatus: YoutubeStatus;
+  ytErrorText: string | null;
+  ytConnecting: boolean;
+  ytUploading: boolean;
+  ytProgress: number | null;
+  ytTitle: string;
+  onYtTitleChange: (title: string) => void;
+  ytPrivacy: PrivacyStatus;
+  onYtPrivacyChange: (privacy: PrivacyStatus) => void;
+  onYtConnect: () => void;
+  onYtDisconnect: () => void;
+  onYtUpload: () => void;
+  // ── 共用發佈欄位 ──
+  mediaKind: MediaKind | null;
+  mode: PublishMode;
+  onModeChange: (mode: PublishMode) => void;
   scheduleValue: string;
   onScheduleValueChange: (value: string) => void;
-  onConnect: () => void;
-  onDisconnect: () => void;
-  onPublish: () => void;
 }
 
-function statusPillClass(status: FacebookStatus): string {
+function statusPillClass(status: FacebookStatus | YoutubeStatus): string {
   if (status === 'connected') return 'pill pill-brand';
   if (status === 'error') return 'pill pill-accent';
   return 'pill pill-brand';
 }
 
+function PlatformChip({
+  label,
+  active,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
+      className="t-sub"
+      style={{
+        fontWeight: active ? 'var(--weight-bold)' : 'var(--weight-medium)',
+        padding: '5px 12px',
+        borderRadius: 999,
+        border: `1px solid ${active ? 'transparent' : 'var(--border-3)'}`,
+        background: active ? 'var(--pill-brand-bg)' : 'var(--card)',
+        color: active ? 'var(--brand)' : 'var(--text-sub)',
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
 export default function PublishPanel(props: PublishPanelProps) {
   const {
-    status,
-    errorText,
+    platform,
+    onPlatformChange,
+    fbStatus,
+    fbErrorText,
     pages,
     selectedPageId,
     onSelectPage,
-    connecting,
-    publishing,
-    progress,
-    hasMedia,
+    fbConnecting,
+    fbPublishing,
+    fbProgress,
+    onFbConnect,
+    onFbDisconnect,
+    onFbPublish,
+    ytStatus,
+    ytErrorText,
+    ytConnecting,
+    ytUploading,
+    ytProgress,
+    ytTitle,
+    onYtTitleChange,
+    ytPrivacy,
+    onYtPrivacyChange,
+    onYtConnect,
+    onYtDisconnect,
+    onYtUpload,
+    mediaKind,
     mode,
     onModeChange,
     scheduleValue,
     onScheduleValueChange,
-    onConnect,
-    onDisconnect,
-    onPublish,
   } = props;
 
-  const disabled = status === 'disabled';
-  const canPublish =
-    !disabled && status === 'connected' && hasMedia && !publishing && !connecting &&
+  const busy = fbPublishing || ytUploading;
+  const hasMedia = mediaKind !== null;
+  const isVideo = mediaKind === 'video';
+
+  const fbDisabled = fbStatus === 'disabled';
+  const canFbPublish =
+    !fbDisabled &&
+    fbStatus === 'connected' &&
+    hasMedia &&
+    !fbPublishing &&
+    !fbConnecting &&
     (mode === 'now' || scheduleValue !== '');
+
+  const ytDisabled = ytStatus === 'disabled';
+  const canYtUpload =
+    !ytDisabled &&
+    ytStatus === 'connected' &&
+    isVideo &&
+    !ytUploading &&
+    !ytConnecting &&
+    (mode === 'now' || scheduleValue !== '');
+
+  const activeProgress = platform === 'youtube' ? ytProgress : fbProgress;
+  const activeUploading = platform === 'youtube' ? ytUploading : fbPublishing;
+  const activeErrorText = platform === 'youtube' ? ytErrorText : fbErrorText;
 
   return (
     <section className="card" style={{ padding: 24 }} aria-labelledby="publish-heading">
+      <div
+        role="group"
+        aria-label={PUBLISH_PLATFORM_LABEL}
+        style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}
+      >
+        <PlatformChip
+          label={PUBLISH_PLATFORM_LABELS.facebook}
+          active={platform === 'facebook'}
+          disabled={busy}
+          onClick={() => onPlatformChange('facebook')}
+        />
+        <PlatformChip
+          label={PUBLISH_PLATFORM_LABELS.youtube}
+          active={platform === 'youtube'}
+          disabled={busy}
+          onClick={() => onPlatformChange('youtube')}
+        />
+      </div>
+
       <h2 id="publish-heading" className="t-card-title" style={{ margin: '0 0 12px' }}>
-        {PUBLISH_HEADING}
+        {platform === 'youtube' ? PUBLISH_YT_HEADING : PUBLISH_HEADING}
       </h2>
 
-      {disabled ? (
-        <p className="t-body" style={{ margin: 0, color: 'var(--text-sub)' }}>{PUBLISH_DEMO_NOTE}</p>
+      {platform === 'facebook' ? (
+        fbDisabled ? (
+          <p className="t-body" style={{ margin: '0 0 12px', color: 'var(--text-sub)' }}>
+            {PUBLISH_DEMO_NOTE}
+          </p>
+        ) : (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+              <span className={statusPillClass(fbStatus)}>{FB_STATUS_LABEL[fbStatus]}</span>
+              {fbStatus === 'connected' || fbStatus === 'error' ? (
+                <button type="button" className="btn btn-ghost" onClick={onFbDisconnect} disabled={fbPublishing}>
+                  {PUBLISH_DISCONNECT}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={onFbConnect}
+                  disabled={fbConnecting || fbStatus === 'connecting'}
+                >
+                  {fbConnecting ? FB_STATUS_LABEL.connecting : PUBLISH_CONNECT}
+                </button>
+              )}
+            </div>
+
+            {fbStatus === 'connected' && (
+              <>
+                <div style={{ marginBottom: 12 }}>
+                  <div className="field-label">{PUBLISH_PAGE_LABEL}</div>
+                  <select
+                    className="text-input"
+                    value={selectedPageId ?? ''}
+                    onChange={(e) => onSelectPage(e.target.value)}
+                    aria-label={PUBLISH_PAGE_LABEL}
+                  >
+                    {pages.map((page) => (
+                      <option key={page.pageId} value={page.pageId}>
+                        {page.pageName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <fieldset style={{ border: 'none', margin: '0 0 12px', padding: 0 }}>
+                  <legend className="field-label" style={{ padding: 0 }}>
+                    {PUBLISH_MODE_LABEL}
+                  </legend>
+                  <div className="t-body" style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <input
+                        type="radio"
+                        name="publish-mode"
+                        checked={mode === 'now'}
+                        onChange={() => onModeChange('now')}
+                      />
+                      {PUBLISH_MODE_NOW}
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <input
+                        type="radio"
+                        name="publish-mode"
+                        checked={mode === 'schedule'}
+                        onChange={() => onModeChange('schedule')}
+                      />
+                      {PUBLISH_MODE_SCHEDULE}
+                    </label>
+                  </div>
+                </fieldset>
+
+                {mode === 'schedule' && (
+                  <div style={{ marginBottom: 12 }}>
+                    <div className="field-label">{PUBLISH_SCHEDULE_LABEL}</div>
+                    <input
+                      type="datetime-local"
+                      className="text-input"
+                      value={scheduleValue}
+                      onChange={(e) => onScheduleValueChange(e.target.value)}
+                      aria-label={PUBLISH_SCHEDULE_LABEL}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )
+      ) : ytDisabled ? (
+        <p className="t-body" style={{ margin: '0 0 12px', color: 'var(--text-sub)' }}>
+          {PUBLISH_YT_DEMO_NOTE}
+        </p>
       ) : (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-            <span className={statusPillClass(status)}>{FB_STATUS_LABEL[status]}</span>
-            {status === 'connected' || status === 'error' ? (
-              <button type="button" className="btn btn-ghost" onClick={onDisconnect}>
+            <span className={statusPillClass(ytStatus)}>{YT_STATUS_LABEL[ytStatus]}</span>
+            {ytStatus === 'connected' || ytStatus === 'error' ? (
+              <button type="button" className="btn btn-ghost" onClick={onYtDisconnect} disabled={ytUploading}>
                 {PUBLISH_DISCONNECT}
               </button>
             ) : (
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={onConnect}
-                disabled={connecting || status === 'connecting'}
+                onClick={onYtConnect}
+                disabled={ytConnecting || ytStatus === 'connecting'}
               >
-                {connecting ? FB_STATUS_LABEL.connecting : PUBLISH_CONNECT}
+                {ytConnecting ? YT_STATUS_LABEL.connecting : PUBLISH_YT_CONNECT}
               </button>
             )}
           </div>
 
-          {status === 'connected' && (
+          {hasMedia && !isVideo && (
+            <p className="t-sub" style={{ margin: '0 0 12px', color: 'var(--error)' }}>
+              {PUBLISH_YT_VIDEO_ONLY}
+            </p>
+          )}
+
+          {ytStatus === 'connected' && (
             <>
               <div style={{ marginBottom: 12 }}>
-                <div className="field-label">{PUBLISH_PAGE_LABEL}</div>
-                <select
+                <div className="field-label">{PUBLISH_YT_TITLE_LABEL}</div>
+                <input
+                  type="text"
                   className="text-input"
-                  value={selectedPageId ?? ''}
-                  onChange={(e) => onSelectPage(e.target.value)}
-                  aria-label={PUBLISH_PAGE_LABEL}
-                >
-                  {pages.map((page) => (
-                    <option key={page.pageId} value={page.pageId}>
-                      {page.pageName}
-                    </option>
-                  ))}
-                </select>
+                  value={ytTitle}
+                  placeholder={PUBLISH_YT_TITLE_PLACEHOLDER}
+                  onChange={(e) => onYtTitleChange(e.target.value)}
+                  aria-label={PUBLISH_YT_TITLE_LABEL}
+                />
               </div>
 
               <fieldset style={{ border: 'none', margin: '0 0 12px', padding: 0 }}>
                 <legend className="field-label" style={{ padding: 0 }}>
                   {PUBLISH_MODE_LABEL}
                 </legend>
-                <div className="t-body" style={{ display: 'flex', gap: 18 }}>
+                <div className="t-body" style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <input
                       type="radio"
-                      name="publish-mode"
+                      name="yt-publish-mode"
                       checked={mode === 'now'}
                       onChange={() => onModeChange('now')}
                     />
-                    {PUBLISH_MODE_NOW}
+                    {PUBLISH_YT_MODE_NOW}
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <input
                       type="radio"
-                      name="publish-mode"
+                      name="yt-publish-mode"
                       checked={mode === 'schedule'}
                       onChange={() => onModeChange('schedule')}
                     />
-                    {PUBLISH_MODE_SCHEDULE}
+                    {PUBLISH_YT_MODE_SCHEDULE}
                   </label>
                 </div>
               </fieldset>
 
-              {mode === 'schedule' && (
+              {mode === 'now' ? (
                 <div style={{ marginBottom: 12 }}>
-                  <div className="field-label">{PUBLISH_SCHEDULE_LABEL}</div>
+                  <div className="field-label">{PUBLISH_YT_PRIVACY_LABEL}</div>
+                  <select
+                    className="text-input"
+                    value={ytPrivacy}
+                    onChange={(e) => onYtPrivacyChange(e.target.value as PrivacyStatus)}
+                    aria-label={PUBLISH_YT_PRIVACY_LABEL}
+                  >
+                    <option value="private">{PUBLISH_YT_PRIVACY_LABELS.private}</option>
+                    <option value="unlisted">{PUBLISH_YT_PRIVACY_LABELS.unlisted}</option>
+                    <option value="public">{PUBLISH_YT_PRIVACY_LABELS.public}</option>
+                  </select>
+                </div>
+              ) : (
+                <div style={{ marginBottom: 12 }}>
+                  <div className="field-label">{PUBLISH_YT_SCHEDULE_LABEL}</div>
                   <input
                     type="datetime-local"
                     className="text-input"
                     value={scheduleValue}
                     onChange={(e) => onScheduleValueChange(e.target.value)}
-                    aria-label={PUBLISH_SCHEDULE_LABEL}
+                    aria-label={PUBLISH_YT_SCHEDULE_LABEL}
                   />
                 </div>
               )}
+
+              <p className="t-sub" style={{ margin: '0 0 12px', color: 'var(--text-sub)' }}>
+                {PUBLISH_YT_AUDIT_NOTE}
+              </p>
             </>
           )}
         </>
       )}
 
-      {publishing && (
+      {activeUploading && (
         <div style={{ marginBottom: 12 }}>
           <div className="t-sub t-num" style={{ color: 'var(--text-sub)', marginBottom: 4 }}>
             {PUBLISH_UPLOADING}
-            {progress != null ? ` ${Math.round(progress * 100)}%` : ''}
+            {activeProgress != null ? ` ${Math.round(activeProgress * 100)}%` : ''}
           </div>
           <div
             style={{
@@ -170,13 +404,13 @@ export default function PublishPanel(props: PublishPanelProps) {
               overflow: 'hidden',
             }}
             role="progressbar"
-            aria-valuenow={progress != null ? Math.round(progress * 100) : undefined}
+            aria-valuenow={activeProgress != null ? Math.round(activeProgress * 100) : undefined}
             aria-valuemin={0}
             aria-valuemax={100}
           >
             <div
               style={{
-                width: `${Math.round((progress ?? 0) * 100)}%`,
+                width: `${Math.round((activeProgress ?? 0) * 100)}%`,
                 height: '100%',
                 background: 'var(--brand-fill)',
                 transition: 'width 0.2s ease',
@@ -186,20 +420,31 @@ export default function PublishPanel(props: PublishPanelProps) {
         </div>
       )}
 
-      {errorText && (
+      {activeErrorText && (
         <p role="alert" className="t-body" style={{ margin: '0 0 12px', color: 'var(--error)' }}>
-          {errorText}
+          {activeErrorText}
         </p>
       )}
 
-      <button
-        type="button"
-        className="btn btn-accent"
-        onClick={onPublish}
-        disabled={!canPublish}
-      >
-        {mode === 'schedule' ? PUBLISH_BUTTON_SCHEDULE : PUBLISH_BUTTON_NOW}
-      </button>
+      {platform === 'facebook' ? (
+        <button
+          type="button"
+          className="btn btn-accent"
+          onClick={onFbPublish}
+          disabled={!canFbPublish}
+        >
+          {mode === 'schedule' ? PUBLISH_BUTTON_SCHEDULE : PUBLISH_BUTTON_NOW}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-accent"
+          onClick={onYtUpload}
+          disabled={!canYtUpload}
+        >
+          {mode === 'schedule' ? PUBLISH_YT_BUTTON_SCHEDULE : PUBLISH_YT_BUTTON_NOW}
+        </button>
+      )}
     </section>
   );
 }

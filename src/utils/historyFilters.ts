@@ -3,18 +3,22 @@
  * 純函式、時間可注入(IA-PLAN §3.4)。
  */
 import type { PublishRecord } from '../services/history';
+import type { PublishPlatform } from '../types';
 
 export type HistoryModeFilter = 'all' | 'now' | 'schedule';
 export type HistoryKindFilter = 'all' | 'image' | 'video';
+export type HistoryPlatformFilter = 'all' | PublishPlatform;
 
 export function filterRecords(
   records: readonly PublishRecord[],
   mode: HistoryModeFilter,
   kind: HistoryKindFilter,
+  platform: HistoryPlatformFilter = 'all',
 ): PublishRecord[] {
   return records.filter((r) => {
     if (mode !== 'all' && r.mode !== mode) return false;
     if (kind !== 'all' && r.mediaKind !== kind) return false;
+    if (platform !== 'all' && r.platform !== platform) return false;
     return true;
   });
 }

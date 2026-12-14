@@ -9,6 +9,7 @@ import {
   HISTORY_STATE_PENDING,
   HISTORY_STATUS_PUBLISHED,
   MEDIA_KIND_LABEL,
+  PLATFORM_SHORT_LABEL,
 } from '../constants';
 import { formatBytes, formatDateTime } from '../utils/format';
 import type { PublishRecord } from '../services/history';
@@ -62,6 +63,7 @@ export default function HistoryCard({ records, onClear, emptyText }: HistoryCard
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span className="pill pill-brand">{PLATFORM_SHORT_LABEL[r.platform] ?? r.platform}</span>
                   <span className="pill pill-brand">{MEDIA_KIND_LABEL[r.mediaKind]}</span>
                   <span className={`pill ${state === 'pending' ? 'pill-accent' : 'pill-brand'}`}>
                     {state === 'pending' ? HISTORY_STATE_PENDING : state === 'due' ? HISTORY_STATE_DUE : HISTORY_STATUS_PUBLISHED}

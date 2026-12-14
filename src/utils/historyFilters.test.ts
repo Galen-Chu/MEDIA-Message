@@ -51,6 +51,15 @@ describe('filterRecords', () => {
     expect(filterRecords(records, 'now', 'video').map((r) => r.id)).toEqual(['now-vid']);
     expect(filterRecords(records, 'schedule', 'video')).toEqual([]);
   });
+
+  it('平台篩選:區分 facebook 與 youtube', () => {
+    const mixed = [
+      ...records,
+      rec({ id: 'yt-vid', platform: 'youtube', mode: 'schedule', mediaKind: 'video', scheduledFor: NOW + 2000 }),
+    ];
+    expect(filterRecords(mixed, 'all', 'all', 'youtube').map((r) => r.id)).toEqual(['yt-vid']);
+    expect(filterRecords(mixed, 'all', 'video', 'facebook').map((r) => r.id)).toEqual(['now-vid']);
+  });
 });
 
 describe('scheduleState', () => {

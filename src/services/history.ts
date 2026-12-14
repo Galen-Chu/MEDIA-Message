@@ -2,8 +2,7 @@
  * 發佈歷史(本機 metadata 記錄;storage 可注入測試)。
  * 紅線:僅存 metadata(檔名/類型/大小/說明/時間/貼文 id)——媒體檔絕不入庫、絕不落地。
  */
-import type { MediaKind } from '../types';
-import type { PublishMode } from '../types';
+import type { MediaKind, PublishMode, PublishPlatform } from '../types';
 
 /** localStorage 鍵(沿用文管庫「產品:v1」命名慣例)。 */
 export const HISTORY_STORAGE_KEY = 'media-message:v1';
@@ -13,7 +12,7 @@ export const HISTORY_MAX_RECORDS = 200;
 
 export interface PublishRecord {
   id: string;
-  platform: 'facebook';
+  platform: PublishPlatform;
   mode: PublishMode;
   mediaName: string;
   mediaKind: MediaKind;
@@ -22,7 +21,7 @@ export interface PublishRecord {
   createdAt: number;
   /** 排程模式:平台預定發佈時間(ms);立即發佈為 null。 */
   scheduledFor: number | null;
-  /** 平台回傳的貼文/媒體 id(photos=post_id、videos=video id)。 */
+  /** 平台回傳的貼文/媒體 id(FB photos=post_id、FB/YT videos=video id)。 */
   postId: string | null;
 }
 

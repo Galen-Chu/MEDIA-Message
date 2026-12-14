@@ -1,7 +1,10 @@
-import type { MediaKind, TabKey } from './types';
+import type { MediaKind, PublishPlatform, TabKey } from './types';
 import type { FacebookErrorCode } from './services/facebook/errors';
 import type { FacebookStatus } from './hooks/useFacebook';
 import type { MediaAiErrorCode } from './hooks/useMediaAi';
+import type { YoutubeErrorCode } from './services/youtube/errors';
+import type { YoutubeStatus } from './hooks/useYoutube';
+import type { PrivacyStatus } from './services/youtube/video';
 
 // UI 字串集中於此,不散落元件(家族慣例)
 
@@ -18,8 +21,8 @@ export const MEDIA_HEADING = '媒體附件';
 export const MEDIA_PICK = '選擇檔案';
 export const MEDIA_REMOVE = '移除';
 export const MEDIA_RULES = [
-  '圖片:JPEG/PNG/GIF/BMP/TIFF,≤4MB(平台限制)',
-  '影片:建議 MP4;以分塊上傳,大小不限',
+  '圖片:JPEG/PNG/GIF/BMP/TIFF,Facebook 單圖 ≤4MB(超過可一鍵在瀏覽器內壓縮轉 JPEG)',
+  '影片:建議 MP4;支援 Facebook 粉專與 YouTube(原生排程,大小依平台上限)',
   '一次一則貼文、單一媒體檔,選新檔即取代',
   '檔案僅存瀏覽器記憶體,絕不落地',
 ];
@@ -30,6 +33,14 @@ export const MEDIA_KIND_LABEL: Record<MediaKind, string> = {
   other: '其他',
 };
 export const AUDIO_KIND_HINT = '目前無平台可發佈純音檔(M-PLAN §2 查證),僅供預覽';
+export const MEDIA_OVERSIZED_HINT = '超過 Facebook 單圖 4MB 上限(僅在瀏覽器記憶體內轉為 JPEG 壓縮,不上傳任何伺服器)';
+export const MEDIA_OVERSIZED_GIF_HINT = 'GIF 超過 Facebook 4MB 上限——動態圖檔不自動壓縮(避免失去動畫),請先縮減檔案大小';
+export const MEDIA_COMPRESS_BTN = '🗜️ 壓縮至 4MB 內(JPEG)';
+export const MEDIA_COMPRESSING = '壓縮中…';
+export const MEDIA_COMPRESS_DONE = (before: string, after: string, dims: string) =>
+  `已壓縮為 JPEG:${before} → ${after}(${dims})`;
+export const MEDIA_COMPRESS_STILL_LARGE = '已嘗試最高壓縮仍超過 4MB——請先用外部工具縮小解析度後再選檔';
+export const MEDIA_COMPRESS_FAILED = '瀏覽器無法壓縮這張圖片——請先轉成 4MB 以下 JPEG/PNG 後再選檔';
 
 export const CAPTION_HEADING = '說明';
 export const CAPTION_HINT = '附件為主、說明為輔——圖片說明或影片說明(選填)';
@@ -89,8 +100,19 @@ export const AI_ERROR_COPY: Record<MediaAiErrorCode, string> = {
 };
 
 // ── 發佈面板 ──
+export const PUBLISH_PLATFORM_LABEL = '發佈平台';
+export const PUBLISH_PLATFORM_LABELS: Record<PublishPlatform, string> = {
+  facebook: 'Facebook 粉專',
+  youtube: 'YouTube',
+};
+export const PLATFORM_SHORT_LABEL: Record<PublishPlatform, string> = {
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+};
 export const PUBLISH_HEADING = '發佈——Facebook 粉專';
+export const PUBLISH_YT_HEADING = '發佈——YouTube';
 export const PUBLISH_CONNECT = '連接 Facebook';
+export const PUBLISH_YT_CONNECT = '連接 YouTube';
 export const PUBLISH_DISCONNECT = '中斷連線';
 export const PUBLISH_PAGE_LABEL = '發佈粉專';
 export const PUBLISH_MODE_LABEL = '發佈方式';
@@ -102,8 +124,34 @@ export const PUBLISH_BUTTON_SCHEDULE = '排程發佈';
 export const PUBLISH_UPLOADING = '上傳中…';
 export const PUBLISH_DEMO_NOTE =
   '尚未設定 Facebook 連線參數(VITE_FB_APP_ID / VITE_FB_CONFIG_ID)——示範模式建置,發佈功能未啟用;設定後此處出現連線區';
+export const PUBLISH_YT_DEMO_NOTE =
+  '尚未設定 YouTube 連線參數(VITE_YOUTUBE_CLIENT_ID)——示範模式建置,上傳功能未啟用;設定後此處出現連線區';
+export const PUBLISH_YT_VIDEO_ONLY = 'YouTube 僅支援上傳影片附件——請在左側選擇影片檔(.mp4/.mov/.webm)';
+export const PUBLISH_YT_TITLE_LABEL = '影片標題(限 100 UTF-8 位元組,中文字約 33 字)';
+export const PUBLISH_YT_TITLE_PLACEHOLDER = '留空則使用說明首行或檔名';
+export const PUBLISH_YT_PRIVACY_LABEL = '隱私狀態';
+export const PUBLISH_YT_PRIVACY_LABELS: Record<PrivacyStatus, string> = {
+  private: '私人(僅自己可見)',
+  unlisted: '不公開(知道連結者可見)',
+  public: '公開',
+};
+export const PUBLISH_YT_MODE_NOW = '立即上傳';
+export const PUBLISH_YT_MODE_SCHEDULE = '排程(YouTube 原生 publishAt,到點自動公開)';
+export const PUBLISH_YT_SCHEDULE_LABEL = '預約公開時間(須為未來時間;上傳時以 private + publishAt 排程,零後端)';
+export const PUBLISH_YT_AUDIT_NOTE =
+  '未通過 Google API 稽核的專案,上傳影片一律鎖定為私人(可至 YouTube Studio 手動調整);token 僅存瀏覽器記憶體,中斷連線即撤銷。';
+export const PUBLISH_YT_BUTTON_NOW = '立即上傳至 YouTube';
+export const PUBLISH_YT_BUTTON_SCHEDULE = '排程上傳至 YouTube';
 
 export const FB_STATUS_LABEL: Record<FacebookStatus, string> = {
+  disabled: '未啟用',
+  disconnected: '未連線',
+  connecting: '連線中…',
+  connected: '已連線',
+  error: '連線錯誤',
+};
+
+export const YT_STATUS_LABEL: Record<YoutubeStatus, string> = {
   disabled: '未啟用',
   disconnected: '未連線',
   connecting: '連線中…',
@@ -126,8 +174,27 @@ export const FB_ERROR_COPY: Record<FacebookErrorCode, string> = {
   unknown: '發生未預期錯誤,請重試',
 };
 
+export const YT_ERROR_COPY: Record<YoutubeErrorCode, string> = {
+  disabled: 'YouTube 功能未啟用',
+  gis_load_failed: 'Google 登入元件載入失敗,請檢查網路後重試',
+  popup_blocked: '瀏覽器封鎖了 Google 授權視窗,請允許彈出視窗後重試',
+  access_denied: '未授予 YouTube 上傳權限',
+  cancelled: '已取消連線',
+  network: '網路錯誤,請重試',
+  unauthorized: 'YouTube 授權已失效,請重新連線',
+  quota: 'YouTube API 每日配額已達上限,請明天再試',
+  forbidden: '權限不足或 Google Cloud 專案尚未啟用 YouTube Data API v3',
+  invalid_request: '請求參數有誤(請檢查排程時間須為未來時間與檔案格式)',
+  server: 'YouTube 服務暫時異常,請稍後重試',
+  parse: 'YouTube 回應無法解析,請稍後重試',
+  unknown: '發生未預期錯誤,請重試',
+};
+
 export const NOTICE_PUBLISHED = '已發佈!';
 export const NOTICE_SCHEDULED = '已排程,平台將於指定時間自動發佈';
+export const NOTICE_YT_UPLOADED = (videoId: string) => `已上傳至 YouTube(影片 id ${videoId})`;
+export const NOTICE_YT_SCHEDULED = (when: string, videoId: string) =>
+  `已排程於 YouTube(${when},影片 id ${videoId})`;
 /** 發佈成功但歷史寫入失敗(瀏覽器儲存空間已滿)時附在成功提示後。 */
 export const NOTICE_HISTORY_NOT_SAVED =
   '——貼文本身已成功發佈;但瀏覽器儲存空間已滿,這筆紀錄未能保存,重新整理後不會出現在發佈歷史';
@@ -159,11 +226,14 @@ export const DASH_STAT_VIDEOS = '影片數';
 export const DASH_CONNECT_HEADING = '連線狀態';
 export const DASH_FB_CONNECTED = 'Facebook 已連線';
 export const DASH_FB_NOT_CONNECTED = 'Facebook 未連線——到編發器連線後即可發佈';
+export const DASH_YT_CONNECTED = 'YouTube 已連線';
+export const DASH_YT_NOT_CONNECTED = 'YouTube 未連線';
 export const DASH_START_BUTTON = '開始發佈';
 export const DASH_UPCOMING_HEADING = '近期排程';
 export const DASH_UPCOMING_EMPTY = '沒有待發的排程';
 
 // ── 發佈史頁(篩選與排程狀態)──
+export const HISTORY_FILTER_PLATFORM_LABEL = '平台';
 export const HISTORY_FILTER_MODE_LABEL = '發佈方式';
 export const HISTORY_FILTER_KIND_LABEL = '媒體類型';
 export const HISTORY_FILTER_ALL = '全部';
