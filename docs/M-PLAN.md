@@ -52,8 +52,8 @@
 ## 5. 分期
 
 - **M0(✅ 2026-10-05 完成)**:repo 與文件(M-PLAN/CLAUDE.md/README)+ scaffold(Vite + TS strict + vitest + Playwright E2E smoke + CI/Pages workflows;工具鏈與設計系統自文管庫複製,詳見 CLAUDE.md 架構節)
-- **M1(✅ 2026-10-05 實作完成;2026-10-06 正式站啟用模式部署成功、bundle 注入驗證;真機驗收進行中——2026-10-08 連線授權+圖片立即發佈通過(前置三障=後台組態層、零程式改動,實錄 `docs/SETUP.md` §8);2026-10-19 影片首測遇 CORS→上傳路徑改版(見 D7),2026-10-20 部署複測通過;排程/邊界待測)**:FB 粉專媒體發佈——圖片直傳(`source` multipart)、影片直傳(`source` multipart 單請求,2026-10-19 改版)、`scheduled_publish_time` 原生排程、發佈歷史(僅 metadata);編輯器「附件為主、說明為輔」IA 首版
-- **M2:YouTube**——複製文管庫 `services/youtube` 模組(gis/uploadApi/video),配合本產品 IA 調整
+- **M1(✅ 2026-10-05 實作完成;2026-10-06 正式站啟用模式部署成功、bundle 注入驗證;2026-12-13 補齊 >4MB 大圖前端瀏覽器記憶體一鍵壓縮轉 JPEG,GIF 保留不破壞動畫;真機驗收:連線授權+圖片/影片立即發佈通過,排程/邊界待測)**:FB 粉專媒體發佈——圖片直傳(`source` multipart)、影片直傳(`source` multipart 單請求,2026-10-19 改版)、`scheduled_publish_time` 原生排程、發佈歷史(僅 metadata);編輯器「附件為主、說明為輔」IA 首版
+- **M2(✅ 2026-12-13 實作完成,待設定 `YOUTUBE_CLIENT_ID` secret 後正式站驗收):YouTube**——依 D2 複製文管庫 `services/youtube` 模組並獨立封裝 GIS 載入器(`gis`/`uploadApi`/`video`/`errors`/`config` + `useYoutube`),接入編發器發佈面板雙平台切換(Facebook 粉專 / YouTube)、標題預設推導與 100 UTF-8 bytes 截斷、隱私狀態與原生 `publishAt` 排程(零後端)、XHR 上傳進度、發佈史平台篩選與家族排程摘要共用代碼 `yt`、`deploy.yml` 選用注入 `YOUTUBE_CLIENT_ID`(缺漏降級不失敗)。設定與驗收檢查表見 `docs/SETUP.md` §9
 - **M3:Threads/IG**——前置查證:unpublished-photo hosted URL 的穩定性;可行則以組合流程實作(直傳 FB 拿 URL→餵 container),不可行則圖床決策(觸發 D3 後段/新期)
 - **M4(✅ 2026-11-20 一期實作完成,待正式站驗收):媒體 AI——看圖生成說明/標籤(D8)**——Gemini 多模態 BYOK 瀏覽器直呼,`services/gemini/caption.ts`(模型降級迴圈與文管庫 rewrite.ts 同形狀)+`keyStore.ts`(IA-D8:本機金鑰或勾選唯讀文管庫 `text-message:gemini-key`)+`useMediaAi`+說明卡 `AiCaption`(金鑰 Modal/結果 Modal 可編輯+標籤 chips 人審);一期只吃圖片(`checkImageEligible`:影片誠實不支援、>15MB 拒絕——base64 膨脹後近 20MB inline 請求上限)。原 2026-10-06 候選條目已由本條取代;二期「圖片 AI 編修」(Gemini 生成式改圖)維持候選。
 - **候選(2026-10-11 提案):IA 版面對齊文管庫+家族串接**——側欄+頁籤殼層、四頁籤(媒管 Dashboard/編發器 Media/發佈史 History/媒庫 Library,命名 2026-10-11 定案)、同源契約鍵分級串接(L0 互連→L1 說明交接→L2 排程總覽)、跨產品敏感資料僅 Gemini 金鑰可共用(IA-D8,2026-10-12 定案);完整提案見 `docs/IA-PLAN.md`。**U1 已於 2026-10-20 開發完成並上線**(維護者指示提前開工:工具鏈對齊+U1);**U2–U4 2026-10-22 上線並正式站驗收通過(家族串接一期收尾)**;U5 隨 M2/M3

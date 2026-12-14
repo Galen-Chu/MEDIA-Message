@@ -94,3 +94,23 @@ M1 驗收連線階段連踩三個**後台組態層**障礙(程式碼零改動,�
 **排查方法(可複用)**:錯誤文案先對照 `src/constants.ts` `FB_ERROR_COPY` 分類——`no_page` 僅在 API 成功回空清單時出現,可直接排除拒絕/網路;再以 DevTools(F12 → 網路 → 篩選 `accounts`)看實際回應,直接分辨「清單真空=設定/授權層」vs「有資料=程式解析層」;正式站設定疑慮以 bundle 探測實證(§4 驗證注入同法)。
 
 **補記:影片上傳「網路錯誤」=CORS(2026-10-19,程式路徑層)**:影片首測報「網路錯誤,請重試」,DevTools Console 實證 `POST /upload:{session}`(Resumable 二步)被 CORS 預檢擋下——此步依官方文件帶 `Authorization: OAuth`+`file_offset` 自訂標頭必觸發預檢,而該端點不回 `Access-Control-Allow-Origin`(Meta 開發者社群同案,瀏覽器端無解;第一步 `uploads` 正常完成,故非後台設定問題)。修法=上傳路徑改版:`/{page-id}/videos` 的 `source` 單請求 multipart(v26.0 文件明載必填,與已驗證的圖片 photos 路徑同構、同主機)。
+
+## 9. YouTube 影片上傳設定與驗收(M2,2026-12-13)
+
+**運作原理(零後端)**:沿用與文管庫相同的瀏覽器端 Google Identity Services(GIS)token model,僅請求最小權限 `https://www.googleapis.com/auth/youtube.upload`。access token **僅存瀏覽器記憶體(`useRef`)、中斷連線即向 Google 撤銷**;影片位元組以官方兩步 Resumable Upload(`POST` 起始 session → XHR `PUT` 帶進度)由瀏覽器**直傳 Google**,不經過任何後端。排程一律走 YouTube 原生 `privacyStatus: 'private'` + `publishAt`(ISO UTC),到點由 YouTube 自動轉公開。
+
+### 9.1 Google Cloud 與 GitHub Secrets 設定(維護者)
+
+1. **沿用既有 Google Cloud 專案**(與文管庫同專案即可,免重建):確認已啟用 **YouTube Data API v3**,並確認 OAuth 2.0 Web Client 的 **Authorized JavaScript origins** 包含 `https://galen-chu.github.io`(正式站)與 `http://localhost:5173`(本機開發);
+2. **本機開發**:於 `.env.local` 填入 `VITE_YOUTUBE_CLIENT_ID=<OAuth Client ID>`;
+3. **正式站注入**:至 `MEDIA-Message` repo 的 Settings → Secrets and variables → Actions → Repository secrets,新增 **`YOUTUBE_CLIENT_ID`**(值同上,非機密;缺漏時 `deploy.yml` 維持降級建置不失敗),再推 commit 或手動跑 Actions `Deploy to GitHub Pages`;
+4. **Google API 稽核提醒**:未通過 Google API 稽核的專案,上傳影片會由 YouTube 鎖定為私人(即使前端選公開/不公開,仍須於 YouTube Studio 手動調整;UI 已誠實標示)。
+
+### 9.2 驗收檢查表(M2 + 3A 大圖壓縮)
+
+1. **大圖壓縮(3A)**:編發器選一張 >4MB 的 PNG/JPEG → 附件卡應出現紅色超限提示與「🗜️ 壓縮至 4MB 內(JPEG)」按鈕 → 點擊後應於瀏覽器記憶體內轉成 ≤4MB 的 `.jpg` 並 toast 顯示壓縮前後大小與尺寸;選 >4MB 的 GIF 應只顯示不自動壓縮提示(不破壞動畫);
+2. **YouTube 連線與防呆**:編發器發佈面板切換「YouTube」→ 點「連接 YouTube」授權 → 若左側選圖片,應顯示「僅支援影片附件」且上傳鈕停用;
+3. **YouTube 立即上傳**:選短 `.mp4`、填標題/說明、選「私人」→ 點「立即上傳至 YouTube」→ 進度條完成後 toast 顯示影片 id,「發佈史 History」新增一筆 `YouTube` 記錄且可用平台篩選找出;
+4. **YouTube 原生排程 + 家族摘要**:選「排程(YouTube 原生 publishAt)」並挑未來時間上傳 → YouTube Studio 應見排程影片,且 `family:schedule-feed:media-message:v1` 寫入 `platform: "yt"` 供文管庫家族卡顯示「YouTube」;
+5. **中斷連線與重整**:點「中斷連線」應撤銷 token 回到未連線;重整頁面回到未連線為預期行為(token 僅記憶體)。
+
