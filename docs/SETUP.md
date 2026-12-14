@@ -79,7 +79,9 @@ Fork → 啟用自己 repo 的 Pages(§4.1)→ 建立自己的 Meta App 與商�
 
 ## 7. 隱私說明
 
-本專案**沒有後端**。媒體檔僅存在瀏覽器記憶體,上傳時由瀏覽器**直接**送往該平台(FB);access token 僅存記憶體,關頁或中斷連線即消失。發佈歷史(metadata)存於各自瀏覽器的 localStorage,清除瀏覽器資料即重置。後續 AI 功能(規劃中)採 BYOK——媒體與指令由瀏覽器直接送往使用者自己金鑰的 AI 服務,同樣不經本專案任何伺服器。
+- **Facebook(M1)與 YouTube(M2)**:**零後端**。媒體檔僅存在瀏覽器記憶體,上傳時由瀏覽器**直接**送往該平台;access token 僅存記憶體,關頁或中斷連線即消失。
+- **Instagram 與 Threads(M3)**:因 Meta 容器 API 強制要求公開 HTTPS 網址供伺服器抓取,發佈前會暫傳至維護者自管的 Cloudflare R2 短期暫存桶(`docs/BACKEND.md`),**發佈結束或失敗立即於 `finally` 刪除**,且讀取端超過 15 分鐘即刪並回 410,另配每小時 cron 清掃殘留檔。Threads 長效 token 則以 AES-GCM 加密存放於自管 KV。
+- 發佈歷史(metadata)存於各自瀏覽器的 localStorage,清除瀏覽器資料即重置。AI 功能採 BYOK——媒體與指令由瀏覽器直接送往使用者自己金鑰的 Gemini API,不經本專案任何伺服器。
 
 ## 8. 串接實錄:瀏覽器端 FB 串接障礙(2026-10-07~19 真機驗收)
 
@@ -113,4 +115,27 @@ M1 驗收連線階段連踩三個**後台組態層**障礙(程式碼零改動,�
 3. **YouTube 立即上傳**:選短 `.mp4`、填標題/說明、選「私人」→ 點「立即上傳至 YouTube」→ 進度條完成後 toast 顯示影片 id,「發佈史 History」新增一筆 `YouTube` 記錄且可用平台篩選找出;
 4. **YouTube 原生排程 + 家族摘要**:選「排程(YouTube 原生 publishAt)」並挑未來時間上傳 → YouTube Studio 應見排程影片,且 `family:schedule-feed:media-message:v1` 寫入 `platform: "yt"` 供文管庫家族卡顯示「YouTube」;
 5. **中斷連線與重整**:點「中斷連線」應撤銷 token 回到未連線;重整頁面回到未連線為預期行為(token 僅記憶體)。
+
+## 10. Instagram / Threads 媒體發佈與 R2 暫存設定與驗收(M3,2026-12-13)
+
+**運作原理**:詳見 [`docs/BACKEND.md`](BACKEND.md)。發佈前先上傳至自管 Cloudflare R2 短期暫存桶拿公開 HTTPS URL 餵給 Meta 容器 API,發佈完成或失敗都在 `finally` 立即刪除,另由 15 分鐘 TTL 與每小時 cron 雙重保底。
+
+### 10.1 前置設定(維護者)
+
+1. **部署 Cloudflare Worker + R2 桶**:依 [`docs/BACKEND.md`](BACKEND.md) §4 建立 `media-message-staging` R2 桶、KV `TOKENS`,設定 secrets 並 `npx wrangler deploy`,確認 `/health` 回傳 `{"ok":true,"r2Configured":true,"threadsConfigured":true}`;
+2. **Meta 商家登入組態(啟用 Instagram)**:到 Meta 開發者後台 → §2 既有「User access token」組態補勾兩項權限:**`instagram_basic`**、**`instagram_content_publish`**(權限即時生效;並確認你的 IG 帳號已切為商業/創作者帳號且與 Facebook 粉專綁定);
+3. **Meta Threads Callback URL**:到 Threads 用例設定加入 `https://<你的-worker-domain>/auth/threads/callback`;
+4. **GitHub Repository Secrets**:至 `MEDIA-Message` repo → Settings → Secrets and variables → Actions 新增 **`MEDIA_WORKER_BASE`**(必填,Worker 網址)與 **`MEDIA_WORKER_API_KEY`**(有設才填),重跑 `Deploy to GitHub Pages`。
+
+### 10.2 驗收檢查表(M3)
+
+1. **Instagram 帳號偵測**:編發器切至「Instagram」→ 連接 Facebook → 粉專下拉應顯示 `粉專名稱 → @ig帳號`(若未綁定則顯示引導提示);
+2. **Instagram JPEG 單圖 / Reels 立即發佈**:
+   - 選 PNG 圖片時應出現「Instagram API 圖片僅接受 JPEG 格式」防呆且按鈕停用;
+   - 選 JPEG(≤8MB)或短 `.mp4`(Reels)→ 填說明 → 點「立即發佈至 Instagram」→ 畫面依序顯示 `1/4 上傳至 R2` → `2/4 等待平台抓取` → `3/4 正式發佈` → `4/4 立即清理暫存檔` → IG 出現貼文/Reels,且發佈史記錄平台為 `Instagram`;
+3. **Threads 授權與圖/影立即發佈**:
+   - 編發器切至「Threads」→ 點「連接 Threads」完成 OAuth 導回 `#media` → 狀態顯示「已連線」;
+   - 選 JPEG/PNG(≤8MB)或 `.mp4`(≤50MB)、寫 ≤500 字說明 → 點「立即發佈至 Threads」→ Threads 出現貼文,發佈史記錄平台為 `Threads`;
+4. **發完即刪實證**:發佈完成後至 Cloudflare R2 `media-message-staging` 桶檢查 `tmp/` 應為空(零殘留物件)。
+
 
