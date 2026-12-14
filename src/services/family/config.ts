@@ -58,4 +58,6 @@ export const FEED_PLATFORM_LABELS: Record<string, string> = {
 export const FEED_PLATFORM_CODE: Record<string, string> = {
   facebook: 'fb',
   youtube: 'yt',
+  instagram: 'ig',
+  threads: 'threads',
 };

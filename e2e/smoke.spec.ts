@@ -54,6 +54,23 @@ test('#media 深連結直達編發器(示範與啟用模式建置皆須通過)',
   const ytConnect = page.getByRole('button', { name: '連接 YouTube' });
   await expect(ytDemo.or(ytConnect)).toBeVisible();
   await expect(page.getByRole('button', { name: '立即上傳至 YouTube' })).toBeDisabled();
+
+  // M3 Instagram 平台頁籤切換(示範與啟用模式建置皆須通過)
+  await platformGroup.getByRole('button', { name: 'Instagram' }).click();
+  await expect(page.getByRole('heading', { name: '發佈——Instagram' })).toBeVisible();
+  const igDemo = page.getByText('尚未設定 Instagram 所需參數', { exact: false });
+  const igConnect = page.getByRole('button', { name: '連接 Facebook' });
+  await expect(igDemo.or(igConnect)).toBeVisible();
+  await expect(page.getByRole('button', { name: '立即發佈至 Instagram' })).toBeDisabled();
+
+  // M3 Threads 平台頁籤切換(示範與啟用模式建置皆須通過)
+  await platformGroup.getByRole('button', { name: 'Threads' }).click();
+  await expect(page.getByRole('heading', { name: '發佈——Threads' })).toBeVisible();
+  const thDemo = page.getByText('尚未設定 Threads 暫存與發佈 Worker', { exact: false });
+  const thConnect = page.getByRole('button', { name: '連接 Threads' });
+  const thUnconfigured = page.getByText('Worker 已連線,但尚未設定 Threads', { exact: false });
+  await expect(thDemo.or(thConnect).or(thUnconfigured)).toBeVisible();
+  await expect(page.getByRole('button', { name: '立即發佈至 Threads' })).toBeDisabled();
 });
 
 // M-PLAN D8 一期(AI 看圖生說明,BYOK):無金鑰路徑不觸碰 Google 網路——

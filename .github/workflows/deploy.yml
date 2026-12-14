@@ -38,12 +38,20 @@ jobs:
           FB_APP_ID: ${{ secrets.FB_APP_ID }}
           FB_CONFIG_ID: ${{ secrets.FB_CONFIG_ID }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          MEDIA_WORKER_BASE: ${{ secrets.MEDIA_WORKER_BASE }}
+          MEDIA_WORKER_API_KEY: ${{ secrets.MEDIA_WORKER_API_KEY }}
         run: |
           if [ -n "$FB_APP_ID" ] && [ -n "$FB_CONFIG_ID" ]; then
             printf 'VITE_FB_APP_ID=%s\nVITE_FB_CONFIG_ID=%s\n' "$FB_APP_ID" "$FB_CONFIG_ID" >> .env.production
           fi
           if [ -n "$YOUTUBE_CLIENT_ID" ]; then
             printf 'VITE_YOUTUBE_CLIENT_ID=%s\n' "$YOUTUBE_CLIENT_ID" >> .env.production
+          fi
+          if [ -n "$MEDIA_WORKER_BASE" ]; then
+            printf 'VITE_MEDIA_WORKER_BASE=%s\n' "$MEDIA_WORKER_BASE" >> .env.production
+          fi
+          if [ -n "$MEDIA_WORKER_API_KEY" ]; then
+            printf 'VITE_MEDIA_WORKER_API_KEY=%s\n' "$MEDIA_WORKER_API_KEY" >> .env.production
           fi
       - run: npm test
       # 對比度稽核(回歸閘門;2026-10-23 品牌重上色時自假閘門升級為解析 index.css 的版本)

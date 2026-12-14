@@ -1,7 +1,8 @@
 import type { MediaKind, PublishPlatform, TabKey } from './types';
 import type { FacebookErrorCode } from './services/facebook/errors';
-import type { FacebookStatus } from './hooks/useFacebook';
+import type { FacebookStatus, PublishStage } from './hooks/useFacebook';
 import type { MediaAiErrorCode } from './hooks/useMediaAi';
+import type { ThreadsMediaStatus } from './hooks/useThreadsMedia';
 import type { YoutubeErrorCode } from './services/youtube/errors';
 import type { YoutubeStatus } from './hooks/useYoutube';
 import type { PrivacyStatus } from './services/youtube/video';
@@ -12,7 +13,8 @@ export const APP_TITLE = 'MEDIA-Message';
 export const APP_NAME = '媒管庫';
 export const APP_TAGLINE = '媒體為主,文字是說明——選擇本地圖片/影音檔,撰寫說明後直傳平台發佈';
 
-export const FOOTER_NOTE = '排程一律使用平台原生機制;媒體絕不落地、絕不經過後端。';
+export const FOOTER_NOTE =
+  'Facebook/YouTube 瀏覽器直傳;Instagram/Threads 經自管 R2 短期暫存圖床,發完即刪(硬上限 15 分鐘)。';
 export const FOOTER_PLAN_URL = 'https://github.com/Galen-Chu/MEDIA-Message/blob/main/M-PLAN.md';
 export const FOOTER_PLAN_TEXT = '平台支援與分期規劃(M-PLAN)';
 
@@ -21,10 +23,10 @@ export const MEDIA_HEADING = '媒體附件';
 export const MEDIA_PICK = '選擇檔案';
 export const MEDIA_REMOVE = '移除';
 export const MEDIA_RULES = [
-  '圖片:JPEG/PNG/GIF/BMP/TIFF,Facebook 單圖 ≤4MB(超過可一鍵在瀏覽器內壓縮轉 JPEG)',
-  '影片:建議 MP4;支援 Facebook 粉專與 YouTube(原生排程,大小依平台上限)',
+  '圖片:FB 單圖 ≤4MB(超過可一鍵壓縮轉 JPEG);IG 限 JPEG ≤8MB;Threads 支援 JPEG/PNG ≤8MB',
+  '影片:建議 MP4/MOV;支援 Facebook、YouTube、Instagram Reels 與 Threads',
   '一次一則貼文、單一媒體檔,選新檔即取代',
-  '檔案僅存瀏覽器記憶體,絕不落地',
+  '本機僅存瀏覽器記憶體;IG/Threads 暫存於自管 R2 圖床,發完即刪(逾 15 分鐘自動清除)',
 ];
 export const MEDIA_KIND_LABEL: Record<MediaKind, string> = {
   image: '圖片',
@@ -104,15 +106,22 @@ export const PUBLISH_PLATFORM_LABEL = '發佈平台';
 export const PUBLISH_PLATFORM_LABELS: Record<PublishPlatform, string> = {
   facebook: 'Facebook 粉專',
   youtube: 'YouTube',
+  instagram: 'Instagram',
+  threads: 'Threads',
 };
 export const PLATFORM_SHORT_LABEL: Record<PublishPlatform, string> = {
   facebook: 'Facebook',
   youtube: 'YouTube',
+  instagram: 'Instagram',
+  threads: 'Threads',
 };
 export const PUBLISH_HEADING = '發佈——Facebook 粉專';
 export const PUBLISH_YT_HEADING = '發佈——YouTube';
+export const PUBLISH_IG_HEADING = '發佈——Instagram';
+export const PUBLISH_TH_HEADING = '發佈——Threads';
 export const PUBLISH_CONNECT = '連接 Facebook';
 export const PUBLISH_YT_CONNECT = '連接 YouTube';
+export const PUBLISH_TH_CONNECT = '連接 Threads';
 export const PUBLISH_DISCONNECT = '中斷連線';
 export const PUBLISH_PAGE_LABEL = '發佈粉專';
 export const PUBLISH_MODE_LABEL = '發佈方式';
@@ -126,6 +135,30 @@ export const PUBLISH_DEMO_NOTE =
   '尚未設定 Facebook 連線參數(VITE_FB_APP_ID / VITE_FB_CONFIG_ID)——示範模式建置,發佈功能未啟用;設定後此處出現連線區';
 export const PUBLISH_YT_DEMO_NOTE =
   '尚未設定 YouTube 連線參數(VITE_YOUTUBE_CLIENT_ID)——示範模式建置,上傳功能未啟用;設定後此處出現連線區';
+export const PUBLISH_IG_DEMO_NOTE =
+  '尚未設定 Instagram 所需參數(VITE_FB_APP_ID / VITE_FB_CONFIG_ID 與暫存圖床 VITE_MEDIA_WORKER_BASE)——示範模式建置,請先完成 docs/BACKEND.md 部署';
+export const PUBLISH_TH_DEMO_NOTE =
+  '尚未設定 Threads 暫存與發佈 Worker(VITE_MEDIA_WORKER_BASE)——示範模式建置,請先完成 docs/BACKEND.md 部署';
+export const PUBLISH_TH_UNCONFIGURED_NOTE =
+  'Worker 已連線,但尚未設定 Threads OAuth secrets(THREADS_CLIENT_ID / THREADS_CLIENT_SECRET / TOKEN_ENCRYPTION_KEY 與 KV TOKENS)';
+export const PUBLISH_STAGING_PRIVACY_NOTE =
+  '短期暫存圖床(R2):Meta API 需公開 HTTPS 網址供伺服器抓檔;發佈結束或失敗都會立即刪除暫存檔,並設 15 分鐘硬 TTL 與每小時自動清掃。';
+export const PUBLISH_IG_IMMEDIATE_NOTE =
+  'Instagram API 僅支援立即發佈(單張 JPEG 圖片 ≤8MB,或 MP4/MOV 影片以 Reels 發佈,說明上限 2,200 字)。';
+export const PUBLISH_IG_NO_ACCOUNT_NOTE =
+  '所選粉專尚未偵測到綁定的 Instagram 商業/創作者帳號——請確認粉專已連結 IG 專業帳號,並在 Meta 商家登入組態加入 instagram_basic 與 instagram_content_publish 權限後重新連線。';
+export const PUBLISH_IG_BUTTON_NOW = '立即發佈至 Instagram';
+export const PUBLISH_TH_IMMEDIATE_NOTE =
+  'Threads 媒體發佈僅支援立即發佈(JPEG/PNG 圖片 ≤8MB,或 MP4/MOV 影片 ≤50MB;說明上限 500 字)。';
+export const PUBLISH_TH_BUTTON_NOW = '立即發佈至 Threads';
+
+export const PUBLISH_STAGE_LABEL: Record<Exclude<PublishStage, null>, string> = {
+  staging: '1/4 上傳至 R2 短期暫存圖床…',
+  processing: '2/4 等待平台抓取並轉碼媒體…',
+  publishing: '3/4 正式發佈中…',
+  cleaning: '4/4 立即清理 R2 暫存檔…',
+};
+
 export const PUBLISH_YT_VIDEO_ONLY = 'YouTube 僅支援上傳影片附件——請在左側選擇影片檔(.mp4/.mov/.webm)';
 export const PUBLISH_YT_TITLE_LABEL = '影片標題(限 100 UTF-8 位元組,中文字約 33 字)';
 export const PUBLISH_YT_TITLE_PLACEHOLDER = '留空則使用說明首行或檔名';
@@ -155,6 +188,15 @@ export const YT_STATUS_LABEL: Record<YoutubeStatus, string> = {
   disabled: '未啟用',
   disconnected: '未連線',
   connecting: '連線中…',
+  connected: '已連線',
+  error: '連線錯誤',
+};
+
+export const TH_STATUS_LABEL: Record<ThreadsMediaStatus, string> = {
+  disabled: '未啟用',
+  checking: '確認狀態中…',
+  unconfigured: '後端未設金鑰',
+  disconnected: '未連線',
   connected: '已連線',
   error: '連線錯誤',
 };
@@ -195,6 +237,10 @@ export const NOTICE_SCHEDULED = '已排程,平台將於指定時間自動發佈'
 export const NOTICE_YT_UPLOADED = (videoId: string) => `已上傳至 YouTube(影片 id ${videoId})`;
 export const NOTICE_YT_SCHEDULED = (when: string, videoId: string) =>
   `已排程於 YouTube(${when},影片 id ${videoId})`;
+export const NOTICE_IG_PUBLISHED = (mediaId: string) =>
+  `已發佈至 Instagram(貼文 id ${mediaId};暫存檔已刪除)`;
+export const NOTICE_TH_PUBLISHED = (postId: string) =>
+  `已發佈至 Threads(貼文 id ${postId};暫存檔已刪除)`;
 /** 發佈成功但歷史寫入失敗(瀏覽器儲存空間已滿)時附在成功提示後。 */
 export const NOTICE_HISTORY_NOT_SAVED =
   '——貼文本身已成功發佈;但瀏覽器儲存空間已滿,這筆紀錄未能保存,重新整理後不會出現在發佈歷史';
@@ -228,6 +274,8 @@ export const DASH_FB_CONNECTED = 'Facebook 已連線';
 export const DASH_FB_NOT_CONNECTED = 'Facebook 未連線——到編發器連線後即可發佈';
 export const DASH_YT_CONNECTED = 'YouTube 已連線';
 export const DASH_YT_NOT_CONNECTED = 'YouTube 未連線';
+export const DASH_TH_CONNECTED = 'Threads 已連線';
+export const DASH_TH_NOT_CONNECTED = 'Threads 未連線';
 export const DASH_START_BUTTON = '開始發佈';
 export const DASH_UPCOMING_HEADING = '近期排程';
 export const DASH_UPCOMING_EMPTY = '沒有待發的排程';

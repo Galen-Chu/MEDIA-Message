@@ -1,0 +1,32 @@
+# media-message-worker:M3 短期暫存圖床(Cloudflare R2,發完即刪)＋Threads 媒體發佈代理——**範本檔**
+#
+# 慣例對齊文管庫(2026-12-08 改制):本檔為追蹤範本,實檔 worker/wrangler.toml 列入 .gitignore。
+# 部署前:
+#   0. cp wrangler.toml.example wrangler.toml
+#   1. npx wrangler r2 bucket create media-message-staging
+#   2. npx wrangler kv namespace create TOKENS → 將 id 填入下方 [[kv_namespaces]]
+#   3. 確認 FRONTEND_URL 指向你的前端網址
+# 完整部署與 secrets 設定步驟見 docs/BACKEND.md。
+
+name = "media-message-worker"
+main = "src/index.ts"
+compatibility_date = "2026-09-01"
+
+# 每小時整點清掃超過 15 分鐘的孤兒暫存檔(例如使用者上傳中途關掉分頁)
+[triggers]
+crons = ["0 */1 * * *"]
+
+[[r2_buckets]]
+binding = "STAGING"
+bucket_name = "media-message-staging"
+
+[[kv_namespaces]]
+binding = "TOKENS"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+FRONTEND_URL = "https://galen-chu.github.io/MEDIA-Message/"
+
+# secrets(wrangler secret put 設定,勿寫進本檔):
+#   Threads 選用(若要發 Threads 圖/影則必設):THREADS_CLIENT_ID / THREADS_CLIENT_SECRET / TOKEN_ENCRYPTION_KEY
+#   選用保護:WORKER_API_KEY(設定後所有 /api/* 須帶 Authorization: Bearer)

@@ -75,6 +75,8 @@ export default function HistoryPage({ records, onClear }: HistoryPageProps) {
           <Chip label={HISTORY_FILTER_ALL} active={platform === 'all'} onClick={() => setPlatform('all')} />
           <Chip label={PLATFORM_SHORT_LABEL.facebook} active={platform === 'facebook'} onClick={() => setPlatform('facebook')} />
           <Chip label={PLATFORM_SHORT_LABEL.youtube} active={platform === 'youtube'} onClick={() => setPlatform('youtube')} />
+          <Chip label={PLATFORM_SHORT_LABEL.instagram} active={platform === 'instagram'} onClick={() => setPlatform('instagram')} />
+          <Chip label={PLATFORM_SHORT_LABEL.threads} active={platform === 'threads'} onClick={() => setPlatform('threads')} />
         </div>
         <div
           role="group"

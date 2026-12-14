@@ -14,10 +14,19 @@ import {
   publishVideo,
   validatePhotoFile,
 } from '../services/facebook/graph';
-import type { FacebookPageCredential } from '../services/facebook/graph';
+import type { FacebookPageCredential, LinkedInstagramAccount } from '../services/facebook/graph';
 import { validateScheduleTime } from '../services/facebook/schedule';
 import { fbInit, fbLogin, fbLogout, loadFbSdk } from '../services/facebook/sdk';
 import type { FbSdk } from '../services/facebook/sdk';
+import {
+  createIgContainer,
+  getIgContainerStatus,
+  publishIgContainer,
+  validateIgMedia,
+  waitForContainerReady,
+} from '../services/instagram/graph';
+import { deleteFromStaging, uploadToStaging } from '../services/staging/client';
+import { MEDIA_WORKER_ENABLED } from '../services/staging/config';
 import { detectMediaKind } from '../utils/mediaKind';
 
 export type FacebookStatus = 'disabled' | 'disconnected' | 'connecting' | 'connected' | 'error';
@@ -26,6 +35,7 @@ export type FacebookStatus = 'disabled' | 'disconnected' | 'connecting' | 'conne
 export interface FacebookPageInfo {
   pageId: string;
   pageName: string;
+  igAccount?: LinkedInstagramAccount;
 }
 
 export interface PublishOutcome {
@@ -34,6 +44,14 @@ export interface PublishOutcome {
   postId?: string | null;
   videoId?: string;
 }
+
+export interface InstagramPublishOutcome {
+  kind: 'image' | 'video';
+  mediaId: string;
+  igUsername: string | null;
+}
+
+export type PublishStage = 'staging' | 'processing' | 'publishing' | 'cleaning' | null;
 
 export interface PublishInput {
   file: File;
@@ -50,6 +68,7 @@ export function useFacebook() {
   const [connecting, setConnecting] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
+  const [igStage, setIgStage] = useState<PublishStage>(null);
 
   const sdkRef = useRef<FbSdk | null>(null);
   const initedRef = useRef(false);
@@ -83,7 +102,7 @@ export function useFacebook() {
       const list: FacebookPageCredential[] = await listPages({ userAccessToken: auth.accessToken });
       if (list.length === 0) throw new FacebookError('no_page', 'me/accounts returned no pages');
       pageTokensRef.current = new Map(list.map((p) => [p.pageId, p.accessToken]));
-      setPages(list.map(({ pageId, pageName }) => ({ pageId, pageName })));
+      setPages(list.map(({ pageId, pageName, igAccount }) => ({ pageId, pageName, igAccount })));
       setSelectedPageId(list[0]!.pageId);
       setStatus('connected');
     } catch (err) {
@@ -195,6 +214,106 @@ export function useFacebook() {
     [clearConnection, selectedPageId, status],
   );
 
+  /**
+   * M3 Instagram 發佈(經由 R2 短期暫存圖床 + IG Graph 容器三步;finally 必刪 R2 暫存檔)。
+   */
+  const publishInstagram = useCallback(
+    async (input: { file: File; caption: string }): Promise<InstagramPublishOutcome> => {
+      if (!MEDIA_WORKER_ENABLED) {
+        const fe = new FacebookError('disabled', '尚未設定暫存圖床 Worker(VITE_MEDIA_WORKER_BASE)');
+        setError(fe);
+        throw fe;
+      }
+      if (!FB_ENABLED || status !== 'connected') {
+        throw new FacebookError('expired', '尚未連線或連線已失效');
+      }
+      const userToken = userTokenRef.current;
+      const pageId = selectedPageId;
+      const pageToken = pageId ? pageTokensRef.current.get(pageId) : undefined;
+      const pageInfo = pages.find((p) => p.pageId === pageId);
+      if (!userToken || Date.now() >= userToken.expiresAt) {
+        clearConnection();
+        setStatus('error');
+        const fe = new FacebookError('expired', 'user token 已過期,請重新連線');
+        setError(fe);
+        throw fe;
+      }
+      if (!pageId || !pageToken || !pageInfo?.igAccount) {
+        const fe = new FacebookError(
+          'no_page',
+          '此粉專尚未綁定 Instagram 商業/創作者帳號,或後台未勾選 instagram_basic / instagram_content_publish',
+        );
+        setError(fe);
+        throw fe;
+      }
+      const check = validateIgMedia(input.file);
+      if (!check.ok) {
+        const fe = new FacebookError('invalid_file', check.reason);
+        setError(fe);
+        throw fe;
+      }
+
+      setPublishing(true);
+      setProgress(null);
+      setError(null);
+      setIgStage('staging');
+
+      let stagedKey: string | null = null;
+      let stagedDeleteToken: string | null = null;
+      try {
+        const staged = await uploadToStaging(input.file);
+        stagedKey = staged.key;
+        stagedDeleteToken = staged.deleteToken;
+
+        setIgStage('processing');
+        const { containerId } = await createIgContainer({
+          igUserId: pageInfo.igAccount.id,
+          pageToken,
+          mediaType: check.mediaType,
+          mediaUrl: staged.url,
+          caption: input.caption,
+        });
+
+        await waitForContainerReady(() =>
+          getIgContainerStatus({ containerId, pageToken }),
+        );
+
+        setIgStage('publishing');
+        const { mediaId } = await publishIgContainer({
+          igUserId: pageInfo.igAccount.id,
+          pageToken,
+          creationId: containerId,
+        });
+
+        return {
+          kind: check.mediaType === 'REELS' ? 'video' : 'image',
+          mediaId,
+          igUsername: pageInfo.igAccount.username,
+        };
+      } catch (err) {
+        const fe =
+          err instanceof FacebookError
+            ? err
+            : new FacebookError('api', err instanceof Error ? err.message : 'Instagram 發佈失敗');
+        setError(fe);
+        if (fe.code === 'expired' || fe.code === 'permission') {
+          clearConnection();
+          setStatus('error');
+        }
+        throw fe;
+      } finally {
+        if (stagedKey && stagedDeleteToken) {
+          setIgStage('cleaning');
+          await deleteFromStaging(stagedKey, stagedDeleteToken);
+        }
+        setIgStage(null);
+        setPublishing(false);
+        setProgress(null);
+      }
+    },
+    [clearConnection, pages, selectedPageId, status],
+  );
+
   return {
     status,
     error,
@@ -204,9 +323,12 @@ export function useFacebook() {
     publishing,
     /** 影片上傳進度 0~1;非上傳中為 null。 */
     progress,
+    /** M3 IG 階段提示(staging/processing/publishing/cleaning)。 */
+    igStage,
     selectPage: setSelectedPageId,
     connect,
     disconnect,
     publish,
+    publishInstagram,
   };
 }

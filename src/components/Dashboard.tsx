@@ -13,6 +13,8 @@ import {
   DASH_STAT_PUBLISHED_MONTH,
   DASH_STAT_VIDEOS,
   DASH_STATS_HEADING,
+  DASH_TH_CONNECTED,
+  DASH_TH_NOT_CONNECTED,
   DASH_UPCOMING_EMPTY,
   DASH_UPCOMING_HEADING,
   DASH_YT_CONNECTED,
@@ -21,6 +23,7 @@ import {
   TAB_LABELS,
 } from '../constants';
 import type { FacebookStatus } from '../hooks/useFacebook';
+import type { ThreadsMediaStatus } from '../hooks/useThreadsMedia';
 import type { YoutubeStatus } from '../hooks/useYoutube';
 import type { PublishRecord } from '../services/history';
 import { computeDashboardStats, upcomingSchedules } from '../utils/dashboard';
@@ -30,11 +33,21 @@ interface DashboardProps {
   records: PublishRecord[];
   fbStatus: FacebookStatus;
   ytStatus?: YoutubeStatus;
+  thStatus?: ThreadsMediaStatus;
   pageName: string | null;
+  igUsername?: string | null;
   onStart: () => void;
 }
 
-export default function Dashboard({ records, fbStatus, ytStatus = 'disabled', pageName, onStart }: DashboardProps) {
+export default function Dashboard({
+  records,
+  fbStatus,
+  ytStatus = 'disabled',
+  thStatus = 'disabled',
+  pageName,
+  igUsername = null,
+  onStart,
+}: DashboardProps) {
   const nowMs = Date.now();
   const stats = computeDashboardStats(records, nowMs);
   const upcoming = upcomingSchedules(records, nowMs);
@@ -67,6 +80,7 @@ export default function Dashboard({ records, fbStatus, ytStatus = 'disabled', pa
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span className="pill pill-brand">{DASH_FB_CONNECTED}</span>
               {pageName && <span className="t-item-title">{pageName}</span>}
+              {igUsername && <span className="pill pill-brand">{`IG @${igUsername}`}</span>}
             </div>
           ) : fbStatus === 'disabled' ? (
             <span className="t-body" style={{ color: 'var(--text-sub)' }}>{FB_STATUS_LABEL.disabled}</span>
@@ -79,6 +93,15 @@ export default function Dashboard({ records, fbStatus, ytStatus = 'disabled', pa
                 <span className="pill pill-brand">{DASH_YT_CONNECTED}</span>
               ) : (
                 <span className="t-sub" style={{ color: 'var(--text-sub)' }}>{DASH_YT_NOT_CONNECTED}</span>
+              )}
+            </div>
+          )}
+          {thStatus !== 'disabled' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {thStatus === 'connected' ? (
+                <span className="pill pill-brand">{DASH_TH_CONNECTED}</span>
+              ) : (
+                <span className="t-sub" style={{ color: 'var(--text-sub)' }}>{DASH_TH_NOT_CONNECTED}</span>
               )}
             </div>
           )}

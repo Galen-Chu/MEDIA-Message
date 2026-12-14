@@ -27,21 +27,21 @@ function recorder(...responses: FakeResponse[]) {
 }
 
 describe('listPages(/me/accounts)', () => {
-  it('請求形狀:v26.0 路徑、fields、access_token', async () => {
+  it('請求形狀:v26.0 路徑、fields(含 IG 商業帳號)、access_token', async () => {
     const { calls, fetcher } = recorder({ json: { data: [] } });
     await listPages({ userAccessToken: 'USER_T' }, fetcher);
     const u = new URL(calls[0]!.url);
     expect(`${u.origin}${u.pathname}`).toBe(`${FB_GRAPH_BASE}/me/accounts`);
     expect(u.pathname).toContain(`/${FB_GRAPH_VERSION}/`);
-    expect(u.searchParams.get('fields')).toBe('id,name,access_token');
+    expect(u.searchParams.get('fields')).toBe('id,name,access_token,instagram_business_account{id,username}');
     expect(u.searchParams.get('access_token')).toBe('USER_T');
   });
 
-  it('錨定抽取:id 為超過 2^53 的 JSON number 時不失真;字串 id 亦可用', async () => {
-    // 頁 A 的 id 是未加引號的 17 位數(JSON.parse 會失真);頁 B 是字串;後方 paging 另有引號物件
+  it('錨定抽取:id 與 instagram_business_account.id 超過 2^53 時皆不失真;無 IG 頁可共存', async () => {
+    // 頁 A 的 id 與 ig id 皆為未加引號的 17 位數(JSON.parse 會失真);頁 B 無 IG 綁定
     const raw =
       '{"data":[' +
-      '{"id":10000000000000001,"name":"頁 A","access_token":"TOKEN_A"},' +
+      '{"id":10000000000000001,"name":"頁 A","access_token":"TOKEN_A","instagram_business_account":{"id":17841400000000003,"username":"galen_ig"}},' +
       '{"id":"10000000000000002","name":"頁 B","access_token":"TOKEN_B"}' +
       '],"paging":{"cursors":{"before":"1","after":"2"}}}';
     const { fetcher } = recorder({ raw });
@@ -51,8 +51,10 @@ describe('listPages(/me/accounts)', () => {
       pageId: '10000000000000001',
       pageName: '頁 A',
       accessToken: 'TOKEN_A',
+      igAccount: { id: '17841400000000003', username: 'galen_ig' },
     });
     expect(pages[1]!.pageId).toBe('10000000000000002');
+    expect(pages[1]!.igAccount).toBeUndefined();
   });
 
   it('缺 access_token 或 name 的項目整列跳過', async () => {

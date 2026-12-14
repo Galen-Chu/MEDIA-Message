@@ -22,11 +22,18 @@ import { toScheduleSeconds } from './schedule';
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** 粉專綁定的 Instagram 商業/創作者帳號資訊(M3)。 */
+export interface LinkedInstagramAccount {
+  id: string;
+  username: string | null;
+}
+
 /** 粉專憑證:page access token 僅存呼叫端記憶體(hook 的 ref),不進 React state、不落地。 */
 export interface FacebookPageCredential {
   pageId: string;
   pageName: string;
   accessToken: string;
+  igAccount?: LinkedInstagramAccount;
 }
 
 async function readGraphJson(
@@ -51,17 +58,18 @@ function requireString(data: Record<string, unknown>, key: string, label: string
 }
 
 /**
- * 使用者管理的粉專清單(fields=id,name,access_token)。
- * page id 依串接紀律從原始回應文字抽取——/me/accounts 的 id 可能是 JSON number
- * 且超 JS 安全整數(文管庫 BACKEND.md §6 案例);以每頁唯一的 access_token 為錨,
- * 向前找最近的 "id" 即同一物件內的 id(fields 順序保證 id 在 token 前)。
+ * 使用者管理的粉專清單(fields=id,name,access_token,instagram_business_account{id,username})。
+ * page id 與 ig id 皆依串接紀律從原始回應文字抽取——Meta 的 id 可能是 JSON number
+ * 且超 JS 安全整數(文管庫 BACKEND.md §6 案例);以每頁唯一的 access_token 為錨:
+ * - 向前找最近的 "id" 即該粉專 id
+ * - 若有 instagram_business_account 物件,向後於該子物件區段抽 "id" 即 IG 商業帳號 id
  */
 export async function listPages(
   opts: { userAccessToken: string },
   fetcher: Fetcher = fetch,
 ): Promise<FacebookPageCredential[]> {
   const params = new URLSearchParams({
-    fields: 'id,name,access_token',
+    fields: 'id,name,access_token,instagram_business_account{id,username}',
     access_token: opts.userAccessToken,
   });
   const resp = await fetcher(`${FB_GRAPH_BASE}/me/accounts?${params.toString()}`);
@@ -78,7 +86,34 @@ export async function listPages(
     }
     if (!pageId) pageId = typeof item.id === 'string' && /^\d+$/.test(item.id) ? item.id : null;
     if (!pageId) continue;
-    pages.push({ pageId, pageName: item.name, accessToken: item.access_token });
+
+    let igAccount: LinkedInstagramAccount | undefined;
+    const rawIg = item.instagram_business_account;
+    if (rawIg && typeof rawIg === 'object') {
+      const igObj = rawIg as Record<string, unknown>;
+      let igId: string | null = null;
+      if (anchor >= 0) {
+        const tail = text.slice(anchor);
+        const igBlock = /"instagram_business_account"\s*:\s*\{([^}]*)\}/.exec(tail)?.[1] ?? '';
+        igId = /"id"\s*:\s*"?(\d+)"?/.exec(igBlock)?.[1] ?? null;
+      }
+      if (!igId && typeof igObj.id === 'string' && /^\d+$/.test(igObj.id)) {
+        igId = igObj.id;
+      }
+      if (igId) {
+        igAccount = {
+          id: igId,
+          username: typeof igObj.username === 'string' && igObj.username ? igObj.username : null,
+        };
+      }
+    }
+
+    pages.push({
+      pageId,
+      pageName: item.name,
+      accessToken: item.access_token,
+      ...(igAccount ? { igAccount } : {}),
+    });
   }
   return pages;
 }

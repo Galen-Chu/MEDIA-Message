@@ -23,14 +23,17 @@ import {
   FOOTER_PLAN_URL,
   LIB_TEMPLATE_APPLIED_NOTICE,
   NOTICE_HISTORY_NOT_SAVED,
+  NOTICE_IG_PUBLISHED,
   NOTICE_PUBLISHED,
   NOTICE_SCHEDULED,
+  NOTICE_TH_PUBLISHED,
   NOTICE_YT_SCHEDULED,
   NOTICE_YT_UPLOADED,
   TAB_LABELS,
   YT_ERROR_COPY,
 } from './constants';
 import { useFacebook } from './hooks/useFacebook';
+import { useThreadsMedia } from './hooks/useThreadsMedia';
 import { useYoutube } from './hooks/useYoutube';
 import { HANDOFF_KEY } from './services/family/config';
 import { publishOwnFeed } from './services/family/feed';
@@ -50,11 +53,11 @@ import { formatDateTime } from './utils/format';
 const TAB_KEYS: readonly TabKey[] = ['dashboard', 'media', 'history', 'library'];
 
 /**
- * hash → 頁籤(未知 hash 落 Dashboard;#media 深連結直達編發器)。
+ * hash → 頁籤(未知 hash 落 Dashboard;#media 深連結直達編發器;允許附帶 ?threads=... 參數)。
  * #handoff 是與文管庫的契約入口(其 PEER_HANDOFF_URL),對應媒庫收件匣。
  */
 function tabFromHash(): TabKey {
-  const hash = window.location.hash.replace(/^#/, '');
+  const hash = window.location.hash.replace(/^#/, '').split('?')[0] ?? '';
   if (hash === 'handoff') return 'library';
   return (TAB_KEYS as readonly string[]).includes(hash) ? (hash as TabKey) : 'dashboard';
 }
@@ -62,6 +65,7 @@ function tabFromHash(): TabKey {
 export default function App() {
   const fb = useFacebook();
   const yt = useYoutube();
+  const th = useThreadsMedia();
 
   const [tab, setTab] = useState<TabKey>(() => tabFromHash());
   const [platform, setPlatform] = useState<PublishPlatform>('facebook');
@@ -183,6 +187,62 @@ export default function App() {
     setScheduleValue('');
   };
 
+  const handleIgPublish = async () => {
+    if (!file) return;
+    let outcome: Awaited<ReturnType<typeof fb.publishInstagram>>;
+    try {
+      outcome = await fb.publishInstagram({ file, caption });
+    } catch {
+      return;
+    }
+    const record: PublishRecord = {
+      id: crypto.randomUUID(),
+      platform: 'instagram',
+      mode: 'now',
+      mediaName: file.name,
+      mediaKind: outcome.kind,
+      mediaSize: file.size,
+      caption,
+      createdAt: Date.now(),
+      scheduledFor: null,
+      postId: outcome.mediaId,
+    };
+    const { records: nextRecords, saveFailed } = addRecord(record);
+    setRecords(nextRecords);
+    const doneText = NOTICE_IG_PUBLISHED(outcome.mediaId);
+    showNotice(saveFailed ? `${doneText}${NOTICE_HISTORY_NOT_SAVED}` : doneText);
+    removeFile();
+    setCaption('');
+  };
+
+  const handleThreadsPublish = async () => {
+    if (!file) return;
+    let outcome: Awaited<ReturnType<typeof th.publish>>;
+    try {
+      outcome = await th.publish({ file, caption });
+    } catch {
+      return;
+    }
+    const record: PublishRecord = {
+      id: crypto.randomUUID(),
+      platform: 'threads',
+      mode: 'now',
+      mediaName: file.name,
+      mediaKind: outcome.kind,
+      mediaSize: file.size,
+      caption,
+      createdAt: Date.now(),
+      scheduledFor: null,
+      postId: outcome.postId,
+    };
+    const { records: nextRecords, saveFailed } = addRecord(record);
+    setRecords(nextRecords);
+    const doneText = NOTICE_TH_PUBLISHED(outcome.postId);
+    showNotice(saveFailed ? `${doneText}${NOTICE_HISTORY_NOT_SAVED}` : doneText);
+    removeFile();
+    setCaption('');
+  };
+
   const handleYtUpload = async () => {
     if (!file) return;
     setYtPlanError(null);
@@ -267,7 +327,9 @@ export default function App() {
             records={records}
             fbStatus={fb.status}
             ytStatus={yt.status}
+            thStatus={th.status}
             pageName={selectedPage?.pageName ?? null}
+            igUsername={selectedPage?.igAccount?.username ?? null}
             onStart={() => gotoTab('media')}
           />
         )}
@@ -307,9 +369,11 @@ export default function App() {
                   fbConnecting={fb.connecting}
                   fbPublishing={fb.publishing}
                   fbProgress={fb.progress}
+                  igStage={fb.igStage}
                   onFbConnect={fb.connect}
                   onFbDisconnect={fb.disconnect}
                   onFbPublish={handleFbPublish}
+                  onIgPublish={handleIgPublish}
                   ytStatus={yt.status}
                   ytErrorText={ytErrorText}
                   ytConnecting={yt.connecting}
@@ -322,6 +386,15 @@ export default function App() {
                   onYtConnect={yt.connect}
                   onYtDisconnect={yt.disconnect}
                   onYtUpload={handleYtUpload}
+                  thStatus={th.status}
+                  thErrorText={th.errorText}
+                  thPublishing={th.publishing}
+                  thStage={th.stage}
+                  onThConnect={th.connect}
+                  onThDisconnect={th.disconnect}
+                  onThPublish={handleThreadsPublish}
+                  file={file}
+                  caption={caption}
                   mediaKind={mediaKind}
                   mode={mode}
                   onModeChange={(next) => {
