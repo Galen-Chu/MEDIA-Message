@@ -17,5 +17,6 @@
 - **2026-12-13:前端大圖壓縮(3A) + M2 YouTube 影片上傳整合(3B)(119 測/+25)。**
   ①**瀏覽器端大圖壓縮(`src/utils/imageCompress.ts` + 9 測)**:針對 FB Page Photos 4MB 硬上限,新增純邏輯判定(`isOversizedPhoto`/`needsPhotoCompression`/`computeResizeDimensions`/`compressedFileName`)與漸進階梯 Canvas JPEG 壓縮(`compressPhotoToLimit`,透明圖鋪白底、GIF 刻意不壓縮避免破壞動圖、全程僅在瀏覽器記憶體執行不落地不經後端)。`MediaPicker` 選入 >4MB 非 GIF 圖片時顯示超限警示與「🗜️ 壓縮至 4MB 內(JPEG)」一鍵鈕,完成後替換記憶體附件並 toast 顯示壓縮前後大小與尺寸。
   ②**M2 YouTube 影片上傳整合**:依 M-PLAN D2 複製並獨立化文管庫 YouTube 模組(`src/services/youtube/{config,errors,gis,video,uploadApi}.ts` + 10 測、`src/hooks/useYoutube.ts` + 4 測——獨立 GIS 載入器不依賴 Gmail、token 僅 `useRef` 記憶體、中斷即 revoke、401 靜默續約重試一次、兩步 Resumable 上傳含完整請求形狀測試與 XHR 進度、原生 `private + publishAt` 排程零後端)。`PublishPanel` 新增 `Facebook 粉專` / `YouTube` 平台切換(預設 Facebook 保全相容)、YouTube 標題/隱私/排程欄位與未過 Google API 稽核誠實標示;`App`/`Dashboard`/`History`/`HistoryCard` 支援雙平台狀態、歷史記錄與平台篩選;`family/config.ts` 新增 `youtube: 'yt'` 讓排程摘要同步給文管庫;`deploy.yml` 以 `env:` + shell `if` 選用注入 `YOUTUBE_CLIENT_ID`(缺漏降級不失敗)。
-  ③119 測(+25,零 `Errors:`)/對比度 32 項/字體稽核/建置/Playwright E2E 全綠。設定與驗收檢查表見 `docs/SETUP.md` §9。
+  ③**三庫家族交接對齊(`voices-message`)**:`family/config.ts` 與 `handoff.ts` 的 `FamilyProduct` 納入 `'voices-message'`,媒庫收件匣支援接收聲管庫 V2 送來的語音講稿/貼文草稿並標示「聲管庫送出於…」。
+  ④120 測(+26,零 `Errors:`)/對比度 32 項/字體稽核/建置/Playwright E2E 8 全綠。設定與驗收檢查表見 `docs/SETUP.md` §9。
 

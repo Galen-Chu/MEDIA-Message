@@ -63,7 +63,7 @@ npm run test:e2e   # Playwright E2E(serve dist;跑之前先 npm run build)
 
 > 📎 開發時間軸(2026-10-06 ~ 2026-12-13)在 `docs/HISTORY.md`。
 
-**現況(2026-12-13)**:119 測(+25)/對比度 32 項/字體稽核/建置/E2E 全綠。已上線主線=M0/M1(FB 粉專圖片+影片直傳與原生排程,2026-12-13 補齊 >4MB 照片瀏覽器端一鍵壓縮轉 JPEG)、**M2 YouTube 影片上傳整合(2026-12-13 實作完成,原生 `publishAt` 排程零後端,待維護者補設 `YOUTUBE_CLIENT_ID` secret 後正式站驗收)**、M4 媒體 AI 一期(看圖生成說明/標籤,D8)、家族串接一期(U1–U4,含 `youtube: 'yt'` 排程摘要)。
+**現況(2026-12-13)**:120 測(+26)/對比度 32 項/字體稽核/建置/E2E 8 全綠。已上線主線=M0/M1(FB 粉專圖片+影片直傳與原生排程,2026-12-13 補齊 >4MB 照片瀏覽器端一鍵壓縮轉 JPEG)、**M2 YouTube 影片上傳整合(2026-12-13 實作完成,原生 `publishAt` 排程零後端,待維護者補設 `YOUTUBE_CLIENT_ID` secret 後正式站驗收)**、M4 媒體 AI 一期(看圖生成說明/標籤,D8)、家族串接一期(U1–U4,含 `youtube: 'yt'` 排程摘要與接收聲管庫 `voices-message` 交接)。
 
 - 待辦排隊:維護者設定 repo secret `YOUTUBE_CLIENT_ID` 並依 `docs/SETUP.md` §9 驗收 M2 + 大圖壓縮、完成 §5 第 3/5 項驗收(M1 收尾歸檔)→ M3 Threads/IG(hosted URL 穩定性先查證;**圖床=後端唯一觸發點**,屆時才建 `docs/BACKEND.md`)。
 - **媒體 AI**:一期「看圖生成說明/標籤」已於 2026-11-20 上線(D8,見架構 `services/gemini/`);二期「圖片 AI 編修」(生成式)仍為候選,待維護者拍板,詳 M-PLAN §5。
