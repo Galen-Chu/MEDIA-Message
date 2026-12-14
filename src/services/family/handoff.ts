@@ -32,7 +32,7 @@ export interface FamilyStorage {
 }
 
 function isProduct(v: unknown): v is FamilyProduct {
-  return v === 'text-message' || v === 'media-message';
+  return v === 'text-message' || v === 'media-message' || v === 'voices-message';
 }
 
 function isHandoffItem(v: unknown): v is HandoffItem {

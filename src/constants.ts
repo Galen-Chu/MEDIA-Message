@@ -285,6 +285,8 @@ export const INBOX_SAVE = '存為說明素材';
 export const INBOX_DISMISS = '捨棄';
 export const INBOX_DISMISS_CONFIRM = '捨棄這筆來自文管庫的文案?(文管庫端的原稿不受影響)';
 export const INBOX_SENT_AT = (when: string) => `文管庫送出於 ${when}`;
+export const INBOX_SENT_AT_FROM = (from: string, when: string) =>
+  from === 'voices-message' ? `聲管庫送出於 ${when}` : INBOX_SENT_AT(when);
 export const INBOX_APPLIED_NOTICE = '已把文管庫的文案帶入編發器說明';
 export const INBOX_SAVED_NOTICE = '已存為說明素材';
 export const INBOX_DISMISSED_NOTICE = '已捨棄';

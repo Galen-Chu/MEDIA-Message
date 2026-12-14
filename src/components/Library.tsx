@@ -17,7 +17,7 @@ import {
   INBOX_REMOVE_FAILED,
   INBOX_SAVE,
   INBOX_SAVED_NOTICE,
-  INBOX_SENT_AT,
+  INBOX_SENT_AT_FROM,
   LIB_FAMILY_HEADING,
   LIB_FAMILY_HINT,
   LIB_FAMILY_LINK,
@@ -150,7 +150,7 @@ export default function LibraryPage({ caption, onApply, onNotice, inbox, onInbox
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span className="t-meta t-num" style={{ flex: 1 }}>
-                    {INBOX_SENT_AT(formatDateTime(entry.createdAt))}
+                    {INBOX_SENT_AT_FROM(entry.from, formatDateTime(entry.createdAt))}
                   </span>
                   <button
                     type="button"

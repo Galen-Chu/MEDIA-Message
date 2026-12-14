@@ -144,4 +144,16 @@ describe('收件匣(讀取端)', () => {
     expect(result.removeFailed).toBe(true);
     expect(result.inbox.map((i) => i.id)).toEqual(['a']);
   });
+
+  it('可接收來自聲管庫(voices-message)送來的講稿並正常取用', () => {
+    const storage = fakeStorage(
+      serializeHandoff([item({ id: 'from-voices', from: 'voices-message', to: 'media-message', text: '語音摘要' })]),
+    );
+    const inbox = loadInbox({ storage, now: NOW });
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({ id: 'from-voices', from: 'voices-message', text: '語音摘要' });
+    const taken = takeHandoff('from-voices', { storage, now: NOW });
+    expect(taken.item?.text).toBe('語音摘要');
+    expect(taken.inbox).toEqual([]);
+  });
 });
