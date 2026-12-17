@@ -57,6 +57,8 @@
 
 > `worker/wrangler.toml` 已列入 `.gitignore`,請從範本複製填寫,切勿將 KV/R2 實例 ID 或任何機密提交進 repo。
 
+> ⚠️ **所有 `wrangler` 指令一律在 `worker/` 目錄執行,且 `worker/wrangler.toml` 必須已存在**(2026-12-14 事故,見 `docs/INCIDENTS.md`)。在 repo 根目錄執行 `wrangler deploy` 不會報錯——wrangler 4.x 找不到組態時會自動偵測 Vite 專案,把**前端**部署成名為 `media-message` 的靜態站,並改寫 `package.json`/`package-lock.json`/`vite.config.ts`/`.gitignore`、新增 `wrangler.jsonc`。**看到「Detected Project Settings」或「Proceed with setup?」提示=位置錯了,立刻 Ctrl+C**(選 no 也不夠,後續仍會繼續設定)。
+
 ### 4.1 建立 Cloudflare R2 Bucket 與 KV Namespace
 
 ```bash
@@ -90,8 +92,11 @@ npx wrangler secret put TOKEN_ENCRYPTION_KEY
 ### 4.3 部署與探測驗證
 
 ```bash
+cd MEDIA-Message/worker   # 必須在 worker/ 目錄(見 §4 開頭警示)
 npx wrangler deploy
 ```
+
+**判讀輸出是否部署對了**:正確時會顯示 `Uploaded media-message-worker`、觸發器含 `schedule: 0 */1 * * *`、綁定列出 `STAGING`(R2)與 `TOKENS`(KV);**若名稱是 `media-message`(沒有 `-worker`)、或出現 `[build] Running: npm run build` / `Uploaded N of N assets`=部署到的是前端,不是本 Worker**。
 
 部署成功後記下 Worker 網址(例如 `https://media-message-worker.<你的子網域>.workers.dev`),執行探測確認:
 
@@ -99,6 +104,8 @@ npx wrangler deploy
 curl -sS https://media-message-worker.<你的子網域>.workers.dev/health
 # 預期回傳:{"ok":true,"r2Configured":true,"threadsConfigured":true}
 ```
+
+`/health` 回傳 HTML(`<!doctype html>…`)而非 JSON=部署到前端靜態站(SPA fallback 對任何路徑都回 200),不是本 Worker——**狀態碼 200 不代表部署正確,要看內容是 JSON**。
 
 ### 4.4 接回前端與 Meta 後台
 
