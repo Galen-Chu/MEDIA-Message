@@ -28,7 +28,7 @@ npm run test:e2e   # Playwright E2E(serve dist;跑之前先 npm run build)
 - `src/services/history.ts` — 發佈歷史:僅 metadata 落地(localStorage `media-message:v1`,上限 200 筆,storage 可注入;支援 `facebook` / `youtube` / `instagram` / `threads`)
 - `src/services/library.ts` — 媒庫說明素材:純文字範本(localStorage `media-message:library:v1`,上限 50 筆)
 - `src/components/` — 殼層與四頁:`Sidebar`/`Dashboard`(統計卡+FB/IG/YT/Threads 連線摘要+近期排程)/`History`(四平台×發佈方式×媒體類型三維篩選 chips+記錄列表)/`Library`(說明素材+家族切換卡);編發器:`MediaPicker`(附件選檔+預覽+>4MB 非 GIF 圖片一鍵壓縮轉 JPEG)/`PublishPanel`(Facebook 粉專 / YouTube / Instagram / Threads 四平台切換+連線+階段進度+發佈)/`HistoryCard`
-- `src/utils/` — `mediaKind.ts`、`imageCompress.ts`(>4MB 圖片瀏覽器記憶體漸進壓縮轉 JPEG)、`format.ts`、`dashboard.ts`、`historyFilters.ts`
+- `src/utils/` — `mediaKind.ts`、`imageCompress.ts`(>4MB 圖片瀏覽器記憶體漸進壓縮轉 JPEG)、`format.ts`、`dashboard.ts`、`historyFilters.ts`;`captionFile.ts` — 同名說明檔帶入(媒體+同名 `.txt` 一起選、說明欄空白才帶入;`.txt` 只在記憶體讀取,`docs/VIDEO-PIPELINE-PLAN.md` D9 交接約定)
 - `src/index.css` — 設計系統自文管庫整套複製(深色模式、WCAG AA 已驗證 token;調整 palette 時重跑 `scripts/contrast-audit.mjs`)
 - `vite.config.ts` 的 `base: '/MEDIA-Message/'` 為 Pages 子路徑所需,勿移除
 
@@ -68,5 +68,7 @@ npm run test:e2e   # Playwright E2E(serve dist;跑之前先 npm run build)
 
 **現況(2026-12-13)**:146 測(+26,含 Worker 14 測)/對比度 32 項/字體稽核/建置(含 `worker/tsconfig.json`)/Playwright E2E 8(示範與啟用雙模式)全綠。主線全數就緒=M0/M1(FB 粉專圖片+影片直傳、>4MB 大圖前端壓縮轉 JPEG)、**M2 YouTube 影片上傳整合(原生 `publishAt` 排程零後端)**、**M3 Instagram + Threads 媒體發佈與 Cloudflare R2 短期暫存圖床(發完即刪 + 15 分鐘 TTL + 每小時 cron 清掃,詳見 `docs/BACKEND.md`)**、M4 媒體 AI 一期(看圖生成說明/標籤,D8)、家族串接一期(U1–U4,支援三庫交接與排程摘要)。
 
-- 待辦排隊:維護者於家用電腦部署 M3 Worker/R2(`docs/BACKEND.md` §4)、於 repo secrets 補設 `YOUTUBE_CLIENT_ID` / `MEDIA_WORKER_BASE` / `MEDIA_WORKER_API_KEY`、於 Meta 組態補勾 `instagram_basic` + `instagram_content_publish`,並依 `docs/SETUP.md` §5(第 3/5 項)/§9/§10 完成正式站驗收。
+- **M3 部署(2026-12-17 完成,探測驗證)**:Worker `media-message-worker` 上線(`/health` 三項皆 true、cron 每小時)、Worker secrets 四項、R2 lifecycle `tmp/` 1 天、repo secrets `MEDIA_WORKER_BASE`/`MEDIA_WORKER_API_KEY`+Pages 重跑(bundle 探測含 Worker 網址、Bearer 金鑰兩端一致)、Threads 回呼網址(維護者回報)。過程中根目錄誤部署一次,已歸檔 `docs/INCIDENTS.md`。
+- 待辦排隊:repo secret `YOUTUBE_CLIENT_ID`、Meta 組態補勾 `instagram_basic` + `instagram_content_publish`,並依 `docs/SETUP.md` §5(第 3/5 項)/§9/§10 完成正式站驗收。
+- **工作流程串接(2026-12-20)**:交接資料夾+媒管庫中樞(VIDEO-PIPELINE-PLAN §7、D8–D10);同名說明檔自動帶入已上線——有裝 video-pipeline skill 的機器須依該檔 §6 快照同步 ②/⑥。
 - **媒體 AI**:一期「看圖生成說明/標籤」已於 2026-11-20 上線(D8);二期「圖片 AI 編修」(生成式)仍為候選,待維護者拍板,詳 M-PLAN §5。
