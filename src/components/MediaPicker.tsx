@@ -2,6 +2,11 @@
 import { useState } from 'react';
 import {
   AUDIO_KIND_HINT,
+  CAPTION_FILE_APPLIED,
+  CAPTION_FILE_ERROR,
+  CAPTION_FILE_NO_MEDIA,
+  CAPTION_FILE_SKIPPED_NONEMPTY,
+  CAPTION_FILE_UNMATCHED,
   CAPTION_HEADING,
   CAPTION_HINT,
   CAPTION_PLACEHOLDER,
@@ -18,6 +23,7 @@ import {
   MEDIA_REMOVE,
   MEDIA_RULES,
 } from '../constants';
+import { pairMediaAndCaption, readCaptionFile } from '../utils/captionFile';
 import { formatBytes } from '../utils/format';
 import {
   compressPhotoToLimit,
@@ -29,7 +35,8 @@ import { detectMediaKind } from '../utils/mediaKind';
 import type { MediaKind } from '../types';
 import AiCaption from './AiCaption';
 
-const ACCEPT = 'image/jpeg,image/png,image/gif,image/bmp,image/tiff,video/*';
+/** 媒體格式 + 同名說明檔(.txt)可一起選。 */
+const ACCEPT = 'image/jpeg,image/png,image/gif,image/bmp,image/tiff,video/*,.txt,text/plain';
 
 interface MediaPickerProps {
   file: File | null;
@@ -56,6 +63,31 @@ export default function MediaPicker({
   const oversized = file ? isOversizedPhoto(file) : false;
   const canCompress = file ? needsPhotoCompression(file) : false;
   const oversizedGif = file ? oversized && isGifFile(file) : false;
+
+  // 選檔:可一次選媒體 + 同名 .txt;說明欄空白才帶入,已有內容不覆寫(只提示)
+  const handleSelect = async (picked: File[]) => {
+    const { media, captionFile, unmatchedCaption } = pairMediaAndCaption(picked);
+    if (!media) {
+      if (unmatchedCaption) onNotice(CAPTION_FILE_NO_MEDIA);
+      return;
+    }
+    onPick(media);
+    if (!captionFile) {
+      if (unmatchedCaption) onNotice(CAPTION_FILE_UNMATCHED);
+      return;
+    }
+    if (caption.trim()) {
+      onNotice(CAPTION_FILE_SKIPPED_NONEMPTY(captionFile.name));
+      return;
+    }
+    const res = await readCaptionFile(captionFile);
+    if (res.ok) {
+      onCaptionChange(res.text);
+      onNotice(CAPTION_FILE_APPLIED(captionFile.name));
+    } else {
+      onNotice(CAPTION_FILE_ERROR[res.reason](captionFile.name));
+    }
+  };
 
   const handleCompress = async () => {
     if (!file || compressing) return;
@@ -159,11 +191,12 @@ export default function MediaPicker({
             <input
               type="file"
               accept={ACCEPT}
+              multiple
               style={{ display: 'none' }}
               onChange={(e) => {
-                const picked = e.target.files?.[0];
-                if (picked) onPick(picked);
+                const picked = Array.from(e.target.files ?? []);
                 e.target.value = ''; // 允許重選同名檔
+                if (picked.length > 0) void handleSelect(picked);
               }}
             />
           </label>

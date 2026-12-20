@@ -26,6 +26,7 @@ export const MEDIA_RULES = [
   '圖片:FB 單圖 ≤4MB(超過可一鍵壓縮轉 JPEG);IG 限 JPEG ≤8MB;Threads 支援 JPEG/PNG ≤8MB',
   '影片:建議 MP4/MOV;支援 Facebook、YouTube、Instagram Reels 與 Threads',
   '一次一則貼文、單一媒體檔,選新檔即取代',
+  '可同時選同名 .txt 說明檔(如 clip01.mp4 + clip01.txt),說明欄空白時自動帶入',
   '本機僅存瀏覽器記憶體;IG/Threads 暫存於自管 R2 圖床,發完即刪(逾 15 分鐘自動清除)',
 ];
 export const MEDIA_KIND_LABEL: Record<MediaKind, string> = {
@@ -47,6 +48,18 @@ export const MEDIA_COMPRESS_FAILED = '瀏覽器無法壓縮這張圖片——請
 export const CAPTION_HEADING = '說明';
 export const CAPTION_HINT = '附件為主、說明為輔——圖片說明或影片說明(選填)';
 export const CAPTION_PLACEHOLDER = '這張照片/這支影片的說明…';
+
+// ── 同名說明檔帶入(VIDEO-PIPELINE-PLAN §7 交接約定;說明檔只在記憶體讀取)──
+export const CAPTION_FILE_APPLIED = (name: string) => `已帶入說明檔 ${name}`;
+export const CAPTION_FILE_SKIPPED_NONEMPTY = (name: string) =>
+  `說明欄已有內容,未帶入 ${name}(要改用說明檔請先清空說明欄再重選)`;
+export const CAPTION_FILE_UNMATCHED = '說明檔需與媒體檔同名(如 clip01.mp4 + clip01.txt),未帶入';
+export const CAPTION_FILE_NO_MEDIA = '只選到說明檔——請同時選擇媒體檔與同名 .txt';
+export const CAPTION_FILE_ERROR: Record<'too_large' | 'empty' | 'read_failed', (name: string) => string> = {
+  too_large: (name) => `說明檔 ${name} 超過 64KB,未帶入`,
+  empty: (name) => `說明檔 ${name} 是空的,未帶入`,
+  read_failed: (name) => `說明檔 ${name} 讀取失敗,未帶入`,
+};
 
 // ── AI 看圖生說明(M-PLAN D8 一期,BYOK;金鑰=本機或唯讀文管庫 IA-D8)──
 export const AI_GENERATE_BTN = '✨ AI 生成說明';

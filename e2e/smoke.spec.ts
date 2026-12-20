@@ -102,6 +102,18 @@ test('AI 生成說明(D8 一期):選圖後按生成,無金鑰→提示並開金�
   await expect(dialog).toHaveCount(0);
 });
 
+// VIDEO-PIPELINE-PLAN §7 交接約定:媒體 + 同名 .txt 一起選,說明欄空白時自動帶入(BOM/CRLF 正規化)
+test('同名說明檔:媒體 + 同名 .txt 一起選,說明欄自動帶入', async ({ page }) => {
+  await page.goto(`${PATH}#media`);
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: 'clip01.png', mimeType: 'image/png', buffer: Buffer.from(PNG_1X1_BASE64, 'base64') },
+    { name: 'clip01.txt', mimeType: 'text/plain', buffer: Buffer.from('﻿今天的短片 #日常\r\n第二行\r\n', 'utf8') },
+  ]);
+  await expect(page.getByText('clip01.png', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '說明' })).toHaveValue('今天的短片 #日常\n第二行');
+  await expect(page.getByRole('status')).toContainText('已帶入說明檔 clip01.txt');
+});
+
 test('頁籤導航:發佈史與媒庫頁', async ({ page }) => {
   await page.goto(PATH);
   await page.getByRole('button', { name: '發佈史 History' }).click();
